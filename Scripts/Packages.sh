@@ -121,7 +121,7 @@ UPDATE_PACKAGE "vnt" "lmq8267/luci-app-vnt" "main"
 # 每个矩阵作业只 clone 对应那套）：
 #   MT5700 固件（新模组插件）→ LianXia233/luci-app-h5000m-fancontrol（FAN789
 #     原版 v2.x shell 控制器的 Rust 重写分支）：v3.x 单包内含 LuCI 前端与零依赖
-#     Rust 控制器，且内置 at-webserver 温度桥接（每 30s 经 127.0.0.1:8765 RPC 取
+#     Rust 控制器，且内置 mt5700d 温度桥接（每 30s 经 127.0.0.1:8765 RPC 取
 #     AT^CHIPTEMP? 峰值写 /var/run/mt5700m/temperature）。
 #   MT5700M 固件（旧模组插件）→ 沿用 FAN789/luci-app-h5000m-fancontrol 原版
 #     （v2.1.1，纯 shell 控制器），模组温度由 mt5700m-manager 写入同一文件。
@@ -147,7 +147,7 @@ UPDATE_PACKAGE "luci-app-h5000m-netmode" "FAN789/luci-app-h5000m-netmode" "main"
 # 两个包，clone 后目录名 luci-app-mt5700m，被 immortalwrt 的 SCAN_DEPTH 正常扫描。
 UPDATE_PACKAGE "luci-app-mt5700m" "FAN789/luci-app-mt5700m" "main"
 # 新插件 LianXia233/luci-app-mt5700：该仓库顶层即包定义（Makefile + htdocs + po +
-# root + src），单包内含 LuCI 前端与 Rust/Tokio 后端（at-webserver-rust），clone 后
+# root + src），单包内含 LuCI 前端与 Rust/Tokio 后端（mt5700d），clone 后
 # 目录名正好是包名，无需二次整理。
 UPDATE_PACKAGE "luci-app-mt5700" "LianXia233/luci-app-mt5700" "main"
 
@@ -159,12 +159,12 @@ MT5700_REQUIRED="Makefile
 src/Makefile
 src/rust/Cargo.toml
 src/rust/Cargo.lock
-root/etc/init.d/at-webserver
-root/etc/config/at-webserver
+root/etc/init.d/mt5700d
+root/etc/config/mt5700d
 root/usr/share/rpcd/ucode/mt5700.uc
 root/usr/share/luci/menu.d/luci-app-mt5700.json
 root/usr/share/rpcd/acl.d/luci-app-mt5700.json
-htdocs/luci-static/resources/view/at-webserver/network_status.js
+htdocs/luci-static/resources/view/mt5700d/network_status.js
 po/zh_Hans/luci-app-mt5700.po"
 MT5700_MISSING=""
 while read -r MT5700_FILE; do
@@ -184,11 +184,11 @@ echo "luci-app-mt5700 version: $MT5700_INFO"
 # 规范化：去除 CRLF 并补齐可执行权限（防范上游 Windows 提交或 git checkout 丢失 +x）
 find "$MT5700_DIR" -type f \( -name '*.sh' -o -name '*.js' -o -name '*.json' -o -name '*.uc' -o -name 'Makefile' \) -exec sed -i 's/\r$//' {} + 2>/dev/null || true
 for MT5700_EXEC in \
-	"$MT5700_DIR"/root/etc/init.d/at-webserver \
-	"$MT5700_DIR"/root/etc/uci-defaults/at-webserver \
-	"$MT5700_DIR"/root/etc/hotplug.d/iface/99-at-webserver \
-	"$MT5700_DIR"/root/etc/hotplug.d/usb/99-at-webserver \
-	"$MT5700_DIR"/root/usr/libexec/at-webserver/on-uplink.sh \
+	"$MT5700_DIR"/root/etc/init.d/mt5700d \
+	"$MT5700_DIR"/root/etc/uci-defaults/mt5700d \
+	"$MT5700_DIR"/root/etc/hotplug.d/iface/99-mt5700d \
+	"$MT5700_DIR"/root/etc/hotplug.d/usb/99-mt5700d \
+	"$MT5700_DIR"/root/usr/libexec/mt5700d/on-uplink.sh \
 	"$MT5700_DIR"/tests/iface/interface-selection.sh; do
 	[ -f "$MT5700_EXEC" ] && chmod 0755 "$MT5700_EXEC"
 done
@@ -301,7 +301,7 @@ find "$FANCONTROL_DIR" -type f -name '*.sh' -exec chmod 0755 {} + 2>/dev/null ||
 # 既没有宿主 cargo/rustc，也不适合在 CI 里临时拉起 feeds/packages/lang/rust
 # （host rust 要现场编译 LLVM，动辄 1~2 小时且占 20GB 磁盘）。
 # 因此 WRT-CORE.yml 在编译前用 rustup + zig 交叉编译出 aarch64 musl 静态二进制，
-# 放到 src/prebuilt/at-webserver；这里把上游 src/Makefile 的 compile 目标改成
+# 放到 src/prebuilt/mt5700d；这里把上游 src/Makefile 的 compile 目标改成
 # 「有预编译产物就直接装，否则回退上游 cargo 构建」，install 目标无需改动。
 # 上游若调整 compile 规则，下面的结构校验会立刻失败，而不是静默编出旧逻辑。
 PREPARE_MT5700_PREBUILT() {
@@ -324,12 +324,12 @@ if re.search(r'^install:', src, re.M) is None:
 
 new_compile = '''# ==== MT5700_PREBUILT_HOOK（本仓库深度适配，勿手改）====
 # 固件构建阶段 PATH 内没有 cargo；CI 已用 rustup + zig 交叉编译出静态后端，
-# 放在 src/prebuilt/at-webserver。存在时直接复制到 $(BIN)，否则回退上游 cargo 构建。
+# 放在 src/prebuilt/mt5700d。存在时直接复制到 $(BIN)，否则回退上游 cargo 构建。
 compile:
-	@if [ -x "$(CURDIR)/prebuilt/at-webserver" ]; then \\
-		echo "==> [mt5700] 使用预编译后端: $(CURDIR)/prebuilt/at-webserver"; \\
+	@if [ -x "$(CURDIR)/prebuilt/mt5700d" ]; then \\
+		echo "==> [mt5700] 使用预编译后端: $(CURDIR)/prebuilt/mt5700d"; \\
 		mkdir -p "$(dir $(BIN))"; \\
-		cp -f "$(CURDIR)/prebuilt/at-webserver" "$(BIN)"; \\
+		cp -f "$(CURDIR)/prebuilt/mt5700d" "$(BIN)"; \\
 	else \\
 		echo "==> [mt5700] cargo build: ARCH=$(ARCH) ARCH_PACKAGES=$(ARCH_PACKAGES) RUST_TARGET=$(RUST_TARGET)"; \\
 		cd $(RUST_DIR) && \\
