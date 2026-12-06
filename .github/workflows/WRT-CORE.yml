@@ -1291,7 +1291,7 @@ jobs:
             平台：${{env.WRT_TARGET}}
 
             模组插件：${{env.WRT_MODEM}}（MT5700 = luci-app-mt5700 / MT5700M = luci-app-mt5700m）
-            每日构建会分别产出两套固件，两套插件独占同一 AT 串口，请按需下载其中一套。
+            每周一构建会分别产出两套固件，两套插件独占同一 AT 串口，请按需下载其中一套。
 
             登录地址：${{env.WRT_IP}}
             登录密码：${{env.WRT_PW}}
