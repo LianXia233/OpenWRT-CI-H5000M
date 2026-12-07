@@ -2,6 +2,73 @@
 
 本仓库的所有重要变更都会记录在此文件中。
 
+## [2026-12-07] 修复 Wi-Fi 名称 / 地区码等无线默认值完全失效
+
+### 背景
+
+- `Scripts/Settings.sh` 只用两组 `sed` 注入无线参数：
+  `s/BASE_SSID='.*'/…/`（旧式 `set-wireless.sh`）与
+  `s/ssid='.*'/…/`、`s/key='.*'/…/`（`mac80211.uc`）。
+- 上游 `mediatek/filogic` 的 `uci-defaults` 目录早已没有 `*set-wireless.sh`，
+  第一个分支恒不命中；实际构建源 `VIKINGYFY/immortalwrt@owrt` 的
+  `mac80211.uc` 也已从 `print(\`set ${si}.ssid='...'\`)` 模板改写为
+  `set_section(name, 'wifi-iface', { ssid: …, key: … })` 对象字面量，
+  后两条 `sed` **实测全部匹配不到（NO-OP）**。
+- `sed -i` 匹配 0 处仍返回 0，脚本没有任何断言 —— 结果是「编译全绿，
+  固件里 SSID / 密码是上游默认值」。同时脚本**完全没有**国家码、加密方式、
+  频宽三项注入，出厂即为上游默认（国家码 `US`、加密 `psk2+ccmp`）。
+
+### 改动
+
+- `Scripts/Settings.sh`：
+  - **三层注入**取代单一源码 sed：
+    1. `files/etc/config/router-tool` —— 上游新版原生 build-time preset 接口
+       （`cfg.get_all('/etc/config/router-tool').defaults`，要求 section 名
+       `defaults`、类型 `wireless`，且同时给出 `ssid` 与 `key`）；
+    2. `files/etc/uci-defaults/99zz-wireless-defaults` —— **权威注入**，
+       首启覆盖 SSID / 密码 / 加密 / 地区码 / 频宽。`99zz` 前缀保证排在目标板
+       自带的 radio 修正脚本之后；带 `/etc/wireless-factory-defaults` 签名标记，
+       默认值不变时不覆盖用户在 LuCI 里的修改，改了配置才重新种子；6GHz 跳过；
+    3. 源码级 sed 保留，但**逐条校验是否命中**，未命中给出 `::warning::`
+       而非静默失败。
+  - 自动识别上游 `mac80211.uc` 属于哪一代实现，按需启用源码级 SSID 注入。
+  - 新增**编译期参数校验**：SSID 1–32 字节且无控制字符、密码 8–63 位可打印
+    ASCII、地区码 2 位大写、加密方式与频宽白名单、主机名与 IP 格式；违反即
+    `::error::` 终止并给出当前值与合法范围。
+  - `Config/WIFI-DEFAULT.txt` 改为严格解析（白名单键、支持引号包裹、语法错误
+    带行号终止），并修正为「环境变量 > 配置文件 > 内置兜底」的真实优先级。
+- 新增 `Config/WIFI-DEFAULT.txt`：加密方式 / 地区码 / 频宽的**唯一来源**
+  （这三项没有任何工作流入参），Wi-Fi 名称与密码作为本地手动构建的兜底。
+- 新增 `Scripts/VerifyWireless.sh`：编译前校验注入产物（脚本存在 / 可执行 /
+  `sh -n` 语法 / 变量齐全 / 执行顺序 / 幂等标记 / `router-tool` 的 section 名
+  与类型 / 复刻上游的 SSID 与 key 校验正则）。
+- `.github/workflows/WRT-CORE.yml`：在 `Custom Settings`（含 defconfig）之后新增
+  `Verify Wireless Defaults` 步骤。
+
+### 验证
+
+- 对 `VIKINGYFY/immortalwrt@owrt` 真实 `mac80211.uc` 实测：旧的
+  `ssid='` / `key='` 两条 sed 均 NO-OP，频宽三条 HIT —— 与本次根因一致。
+- 在模拟 wrt 源码树上实跑：`router-tool` 与 `99zz-wireless-defaults` 正确生成，
+  `VerifyWireless.sh` 全项通过。
+- 设备端模拟（mock `uci`）验证首启效果：SSID `OWRT-2.4G` / `OWRT-5.2G` → `OWRT`，
+  地区码 `US` → `CN`，`HE20`/`HE80` → `HE40`/`HE160`，`psk2+ccmp` → `psk-mixed`；
+  幂等（签名未变不覆盖用户修改）与重新种子（签名变更即生效）均符合预期。
+- 反向测试：SSID 超长 / 含单引号、密码过短、地区码小写、加密方式非法、
+  主机名非法、`WIFI-DEFAULT.txt` 语法错误，全部在编译期被拦截并给出明确文案。
+- 全部改动文件为 LF；`bash -n` 与 YAML 解析通过。
+
+### 已知限制
+
+- SSID 与密码不允许包含 `'` 与 `\`（uci 配置与生成的 shell 片段均以单引号
+  包裹，无法安全转义），命中会直接报错而非静默截断。
+- 改完 `Config/WIFI-DEFAULT.txt` 后若设备走 **sysupgrade** 升级，需删除
+  `/etc/wireless-factory-defaults` 才会重新应用新默认值；全新刷机自动生效。
+- 6GHz 频段的地区码与频宽不参与注入（需单独规划 regdom，强行覆盖可能让
+  6G 射频起不来）。
+- `H5000M` 若需 WiFi7（802.11be）的 EHT 前缀，把 `WIFI_2G_MODE` /
+  `WIFI_5G_MODE` 改为 `BE`；保持 `AX` 时上游驱动会按硬件能力自动回落。
+
 ## [2026-12-06] 自动编译调度改为每周一：北京时间周一 05:00
 
 ### 背景

@@ -743,6 +743,15 @@ jobs:
 
           make clean -j$(nproc)
 
+      - name: Verify Wireless Defaults
+        # 无线出厂参数（SSID / 密码 / 加密 / 地区码 / 频宽）历史上只用两条
+        # `ssid='` / `key='` 的 sed 注入，而上游 mac80211.uc 已改成对象字面量
+        # 写法，两条 sed 匹配不到且 `sed -i` 仍返回 0 —— 表现为「编译全绿，
+        # 固件里却是上游默认 SSID 与地区码」。本步骤把断言前移到编译之前。
+        # 依赖 ./files 目录，故必须放在 Custom Settings（含 defconfig）之后。
+        working-directory: ./wrt
+        run: bash "$GITHUB_WORKSPACE/Scripts/VerifyWireless.sh"
+
       - name: Rust Cache Key
         # 缓存键覆盖三个 Rust 工程（在线升级后端、mt5700d、风扇控制器）的
         # Cargo.lock 与 rustc 版本：
