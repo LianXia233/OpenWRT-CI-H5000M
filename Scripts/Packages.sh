@@ -188,7 +188,6 @@ for MT5700_EXEC in \
 	"$MT5700_DIR"/root/etc/uci-defaults/mt5700d \
 	"$MT5700_DIR"/root/etc/hotplug.d/iface/99-mt5700d \
 	"$MT5700_DIR"/root/etc/hotplug.d/usb/99-mt5700d \
-	"$MT5700_DIR"/root/usr/libexec/mt5700d/on-uplink.sh \
 	"$MT5700_DIR"/tests/iface/interface-selection.sh; do
 	[ -f "$MT5700_EXEC" ] && chmod 0755 "$MT5700_EXEC"
 done

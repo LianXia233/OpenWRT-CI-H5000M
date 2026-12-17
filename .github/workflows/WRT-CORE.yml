@@ -250,7 +250,7 @@ jobs:
           test -x root/etc/uci-defaults/mt5700d
           test -x root/etc/hotplug.d/iface/99-mt5700d
           test -x root/etc/hotplug.d/usb/99-mt5700d
-          test -x root/usr/libexec/mt5700d/on-uplink.sh
+          # 注：上游 luci-app-mt5700 v2.2.0 起已移除 root/usr/libexec/mt5700d/on-uplink.sh
 
           echo "==> Shell 语法检查"
           # tests/iface/interface-selection.sh 需要真机 uci 环境才能跑，这里只查语法
@@ -259,7 +259,6 @@ jobs:
             root/etc/uci-defaults/mt5700d \
             root/etc/hotplug.d/iface/99-mt5700d \
             root/etc/hotplug.d/usb/99-mt5700d \
-            root/usr/libexec/mt5700d/on-uplink.sh \
             tests/iface/interface-selection.sh; do
             sh -n "$SH"
           done

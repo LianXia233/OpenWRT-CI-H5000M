@@ -36,6 +36,12 @@
   timezone / ntpserver 二次覆盖。脚本幂等、带语法检查与残留自检，上游结构变化即失败。
 - `Scripts/OnlineUpgradePreset.sh` 的 `TZ=UTC-8` 统一写作 `TZ=Asia/Shanghai`（输出等价）。
 
+### CI 失败修复
+
+- 上游 `luci-app-mt5700` v2.2.0 已移除 `root/usr/libexec/mt5700d/on-uplink.sh`，
+  `Smoke Test luci-app-mt5700` 去掉该文件的存在性与 `sh -n` 检查，
+  `Scripts/Packages.sh` 的可执行位规范化列表同步清理。
+
 ## [2026-12-07] 修复 Wi-Fi 名称 / 地区码等无线默认值完全失效
 
 ### 背景
