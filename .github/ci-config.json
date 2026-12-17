@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "description": "OpenWRT-CI-H5000M 的唯一 CI 配置来源：构建矩阵、源码仓库→分支映射、机型元数据；工作流只做编排。",
+  "settings": {
+    "runs_on": "ubuntu-26.04",
+    "timezone": "Asia/Shanghai",
+    "default_timezone": "CST-8",
+    "default_zonename": "Asia/Shanghai",
+    "default_ntp_servers": ["ntp.tencent.com", "time.cloudflare.com", "ntp.aliyun.com"]
+  },
+  "sources": {
+    "VIKINGYFY/immortalwrt": { "branch": "owrt" },
+    "immortalwrt/immortalwrt": { "branch": "master" }
+  },
+  "modems": ["MT5700", "MT5700M"],
+  "configs": [
+    {
+      "name": "MEDIATEK-WIFI-YES",
+      "workflow": "MTK-AUTO",
+      "source": "VIKINGYFY/immortalwrt",
+      "arch": "aarch64",
+      "model": "Hiveton H5000M (MT5700M)",
+      "variant": "h5000m",
+      "allowed_sources": ["VIKINGYFY/immortalwrt", "immortalwrt/immortalwrt"]
+    }
+  ]
+}

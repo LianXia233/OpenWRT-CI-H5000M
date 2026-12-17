@@ -34,6 +34,9 @@
 
 ## ⚙️ 固件默认出厂配置
 
+> 以下出厂默认值统一声明在 [`Config/OWRT-DEFAULT.txt`](./Config/OWRT-DEFAULT.txt)（与 `H5000M-CI-Qmodem` 仓库同名同格式），
+> 工作流输入显式传入的非空值优先，其次为配置文件，最后为脚本兜底。
+
 | 参数维度 | 默认出厂值 | 详细说明 |
 |:---|:---|:---|
 | **后台管理地址** | `192.168.10.1` | Web 管理界面 IPv4 入口 |
@@ -43,6 +46,7 @@
 | **默认 Wi-Fi 密码** | `12345678` | WPA/WPA2 混合加密标准 |
 | **无线频宽（WiFi 7）** | 2.4G `40MHz` · 5G `160MHz` | 802.11be（EHT 世代），跑满高并发无线带宽 |
 | **系统时区与国家码** | `Asia/Shanghai` (`CST-8`) / `CN` | 保证 NTP 时钟校准与合规射频信道 |
+| **默认 NTP 服务器** | `ntp.tencent.com` · `time.cloudflare.com` · `ntp.aliyun.com` | 构建期写入 `config_generate`，出厂 `system.ntp.server` 仅保留这三台，上游其它默认 NTP 全部删除 |
 
 ---
 
@@ -106,7 +110,14 @@ MT5700M 模组的主控 AT 串口具有硬件独占性。**为杜绝多进程抢
 | **`WRT-BUILD.yml`** | 手动 `workflow_dispatch` | 手动定制编译：固定并行产出 `MT5700` / `MT5700M` 两套固件；支持追加临时参数或开启 `TEST=true` 快速语法自检 |
 | **`MTK-AUTO.yml`** | 每周一定时 05:00 (CST) / 手动 | 自动化构建并发布 H5000M 的两套最新固件；本次发布成功后再清理同配置同模组的历史 Release |
 | **`Auto-Clean.yml`** | 每日定时 05:00 (CST) / 手动 | 定时仅轮换 30 天以前的 Actions 日志；手动触发可清理 Releases（可选每个分组保留最新一个） |
-| **`Cache-Clean.yml`** | 每周定时 / 手动 | 清理旧缓存快照，保留每个前缀最新一份，保证后续构建走增量编译 |
+| **`Cache-Clean.yml`** | 每周一 04:00 (CST) / 手动（`keep-latest` 默认 / `all` 彻底清空） | 清理旧缓存快照，保留每个前缀最新一份，保证后续构建走增量编译 |
+
+> **CI 配置解耦**：构建矩阵、源码仓库→分支映射（`VIKINGYFY/immortalwrt → owrt`、
+> `immortalwrt/immortalwrt → master`）、机型元数据与模组列表统一由
+> [`.github/ci-config.json`](./.github/ci-config.json) 提供（`ci_config.py` 生成矩阵与校验），
+> 手动编译不再需要手选 `BRANCH`；apt 选源、编译环境初始化、feeds 更新、产物打包、
+> Release/缓存/日志清理全部落在 `.github/scripts/` 下可独立测试的脚本中，并与
+> `H5000M-CI-Qmodem` 仓库保持同构。
 
 > **CI 下载策略**：构建期的文件下载统一走 `.github/actions/fluxdown-download`（FluxDown CLI：
 > Range 探测分段、不支持时降为单连接、失败自动重试并校验尺寸/摘要）；`curl` 仅用于探测
@@ -114,15 +125,16 @@ MT5700M 模组的主控 AT 串口具有硬件独占性。**为杜绝多进程抢
 
 ### 固件命名规则
 
-Release 只发布可直接刷写的完整固件，统一按 `机型-模组插件-编译日期[-镜像类型].扩展名` 命名：
-- `H5000M-MT5700-20261109-sysupgrade.bin`
-- `H5000M-MT5700M-20261109-sysupgrade.bin`
+Release 只发布可直接刷写的完整固件，统一按 `机型-模组插件-架构-编译日期-镜像类型.扩展名` 命名：
+- `H5000M-MT5700-aarch64-26.12.17-sysupgrade.bin`
+- `H5000M-MT5700M-aarch64-26.12.17-sysupgrade.bin`
 
 | 字段 | 来源 | 说明 |
 |:---|:---|:---|
 | 机型 | `DEVICE_MODEL`（解析不到时退回设备名） | 固定为 `H5000M` |
 | 模组插件 | `WRT_MODEM` | `MT5700` / `MT5700M`，两套插件独占同一 AT 串口，靠该字段精确隔离 |
-| 编译日期 | `WRT_DATE_SHORT` | `YYYYMMDD`，与 `WRT_DATE` 由同一次 `date` 取出，避免跨零点不一致 |
+| 架构 | `WRT_ARCH` | `aarch64`（来自 `.github/ci-config.json`） |
+| 编译日期 | `WRT_DATE_DOT` | `YY.MM.DD`（北京时间），与 Release Tag 的 `WRT_DATE` 由同一次 `date` 取出，避免跨零点不一致 |
 | 镜像类型 | 产物文件名剥离平台/设备前缀后的 `IMG_SLUG` | 白名单 `sysupgrade` / `factory` / `combined(-efi)` / `image(-efi)`；必须保留，避免同次构建多个镜像互相覆盖 |
 
 **非固件文件过滤**：`Package Firmware` 改为按镜像类型白名单精确挑选，只把完整固件搬进 `upload/`；
@@ -182,14 +194,27 @@ Release 标签格式保持不变：`<配置名>-<owner>-<分支>-<模组>-<YY.MM
 
 ```text
 OpenWRT-CI-H5000M/
+├── .github/ci-config.json    # CI 唯一配置源：矩阵 / 源码分支映射 / 模组列表 / 默认时区与 NTP
+├── .github/scripts/          # CI 可复用脚本（与 H5000M-CI-Qmodem 同构）
+│   ├── ci_config.py          # 读取 ci-config.json：生成 matrix / 解析构建目标
+│   ├── load-defaults.sh      # 严格加载 Config/OWRT-DEFAULT.txt（白名单键）
+│   ├── setup-build-env.sh    # 清盘 / apt 换源 / 依赖 / init 脚本 / 北京时间时区
+│   ├── select-apt-mirror.sh  # 按持续吞吐选择 apt 镜像
+│   ├── patch-init-env.py     # 上游 init_build_environment.sh 代号兼容补丁
+│   ├── update-feeds.sh       # feeds 更新与上游补丁 workaround
+│   ├── package-firmware.sh   # 产物挑选 / 重命名 / SHA256 表
+│   ├── clean-old-releases.sh # Release 分组清理（WRT-CORE 与 Auto-Clean 共用）
+│   ├── clean-workflow-runs.sh # 30 天前 Actions 运行记录清理
+│   ├── cache-clean.sh        # Actions 缓存清理（keep-latest / all）
 ├── .github/workflows/
-│   ├── WRT-CORE.yml          # 底层通用编译引擎
+│   ├── WRT-CORE.yml          # 底层通用编译引擎（薄编排）
 │   ├── WRT-BUILD.yml         # 手动触发定制编译入口
 │   ├── MTK-AUTO.yml          # 定时自动编译发版（固定并行产出双固件）
 │   ├── Auto-Clean.yml        # 日志轮换清理（旧 Release 在编译发布成功后清理）
 │   └── Cache-Clean.yml       # Actions 构建缓存回收
 ├── .github/actions/fluxdown-download/action.yml  # FluxDown 大文件下载 composite action
 ├── Config/
+│   ├── OWRT-DEFAULT.txt      # 集中化出厂默认网络 / 系统 / 时区 / NTP 参数
 │   ├── GENERAL.txt           # 全局内核模块、网络协议栈与基础功能包
 │   ├── MEDIATEK-WIFI-YES.txt # Hiveton H5000M 硬件板级与 Wi-Fi 驱动配置
 │   ├── MT5700.txt            # 方案 A 插件清单：luci-app-mt5700 + Rust 风扇温控
@@ -199,6 +224,7 @@ OpenWRT-CI-H5000M/
 │   ├── Packages-OnlineUpgrade.sh  # 在线升级插件导入与结构/守卫断言
 │   ├── OnlineUpgradePreset.sh     # 按机型生成 files/etc/config/online-upgrade
 │   ├── Handles.sh            # 组件依赖适配与补丁注入
+│   ├── patch-system-defaults.py # 注入默认时区（北京时间）与三台 NTP，删除其它 NTP
 │   └── Settings.sh           # 默认出厂 IP、Wi-Fi 与时区编译期配置
 ├── index.html                # 固件发布聚合展示落地页
 └── README.md                 # 固件说明文档

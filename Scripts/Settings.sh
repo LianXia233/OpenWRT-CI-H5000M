@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 VIKINGYFY
 
-# ===== 无线出厂默认值（Config/WIFI-DEFAULT.txt）=====
-# 优先级：工作流显式传入的 WRT_* 环境变量 > 本配置文件 > 脚本内置兜底。
-# 加密方式 / 国家码 / 频宽这三项没有任何工作流入参，本文件是它们唯一的来源。
+# ===== 出厂默认值（Config/OWRT-DEFAULT.txt，与 Qmodem 仓库共用同一加载器）=====
+# 优先级：工作流显式传入的环境变量 > 本配置文件 > 脚本内置兜底。
+# 工作流中已由 .github/scripts/load-defaults.sh 导出到环境；这里再 source 一次，
+# 保证脱离 CI 直接执行 Settings.sh 时同样读取同一份文件（白名单 / 引号 /
+# 行尾注释 / 语法报错规则完全一致）。
 fail() {
 	echo "::error::$*"
 	exit 1
@@ -14,67 +16,15 @@ warn() {
 	echo "::warning::$*"
 }
 
-# 允许出现在 WIFI-DEFAULT.txt 里的键（白名单，避免配置文件注入任意变量）
-DEFAULTS_KEYS="WRT_SSID WRT_WORD WIFI_ENCRYPTION WIFI_COUNTRY WIFI_2G_WIDTH WIFI_5G_WIDTH WIFI_2G_MODE WIFI_5G_MODE"
-
-# 严格解析 KEY=VALUE：支持引号包裹、未加引号时「空白 + #」起注释；
-# 语法错误直接带行号终止，而不是像裸 `source` 那样静默截断后以空值注入。
-load_defaults() {
-	local file="$1" line lineno=0 key value rest
-	while IFS= read -r line || [ -n "$line" ]; do
-		lineno=$((lineno + 1))
-		line="${line%$'\r'}"
-		line="${line#"${line%%[![:space:]]*}"}"
-		case "$line" in
-			'' | '#'*) continue ;;
-			[A-Za-z_]*=*) ;;
-			*) fail "$file:$lineno 语法错误（期望 KEY=VALUE）：$line" ;;
-		esac
-		key="${line%%=*}"
-		case "$key" in
-			*[!A-Za-z0-9_]*) fail "$file:$lineno 非法键名：$key" ;;
-		esac
-		rest="${line#*=}"
-		rest="${rest#"${rest%%[![:space:]]*}"}"
-		case "$rest" in
-			'"'*) value="${rest#\"}"; value="${value%%\"*}" ;;
-			"'"*) value="${rest#\'}"; value="${value%%\'*}" ;;
-			*)
-				value="$(printf '%s' "$rest" | sed 's/[[:space:]][[:space:]]*#.*$//')"
-				value="${value%"${value##*[![:space:]]}"}"
-				;;
-		esac
-		case " $DEFAULTS_KEYS " in
-			*" $key "*) ;;
-			*)
-				warn "$file:$lineno 忽略不在白名单内的键：$key"
-				continue
-				;;
-		esac
-		printf -v "$key" '%s' "$value"
-	done < "$file"
-}
-
-SYSTEM_CFG="${GITHUB_WORKSPACE:-.}/Config/WIFI-DEFAULT.txt"
-
-# 先快照调用方显式传入的环境变量：本文件会写同名的兜底值，
-# 不快照的话工作流的 WRT_SSID / WRT_WORD 会被文件默认值盖掉。
-declare -A ENV_OVERRIDES=()
-for _k in $DEFAULTS_KEYS; do
-	[ -n "${!_k:-}" ] && ENV_OVERRIDES["$_k"]="${!_k}"
-done
-
-if [ -f "$SYSTEM_CFG" ]; then
-	load_defaults "$SYSTEM_CFG"
-	echo "wifi defaults loaded: $SYSTEM_CFG"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+DEFAULTS_LOADER="${GITHUB_WORKSPACE:-.}/.github/scripts/load-defaults.sh"
+DEFAULTS_FILE="${GITHUB_WORKSPACE:-.}/Config/OWRT-DEFAULT.txt"
+if [ -f "$DEFAULTS_LOADER" ] && [ -f "$DEFAULTS_FILE" ]; then
+	# shellcheck disable=SC1090
+	source "$DEFAULTS_LOADER" "$DEFAULTS_FILE"
 else
-	warn "未找到 $SYSTEM_CFG，回落脚本内置兜底值"
+	warn "未找到 $DEFAULTS_LOADER 或 $DEFAULTS_FILE，跳过默认值文件加载，仅使用环境变量 / 内置兜底"
 fi
-
-for _k in "${!ENV_OVERRIDES[@]}"; do
-	printf -v "$_k" '%s' "${ENV_OVERRIDES[$_k]}"
-done
-unset _k
 
 WRT_SSID="${WRT_SSID:-OWRT}"
 WRT_WORD="${WRT_WORD:-12345678}"
@@ -84,6 +34,11 @@ WIFI_2G_WIDTH="${WIFI_2G_WIDTH:-40}"
 WIFI_5G_WIDTH="${WIFI_5G_WIDTH:-160}"
 WIFI_2G_MODE="${WIFI_2G_MODE:-AX}"
 WIFI_5G_MODE="${WIFI_5G_MODE:-AX}"
+WRT_TIMEZONE="${WRT_TIMEZONE:-CST-8}"
+WRT_ZONENAME="${WRT_ZONENAME:-Asia/Shanghai}"
+WRT_NTP_SERVERS="${WRT_NTP_SERVERS:-ntp.tencent.com time.cloudflare.com ntp.aliyun.com}"
+WRT_IP="${WRT_IP:-192.168.10.1}"
+WRT_NAME="${WRT_NAME:-OWRT}"
 
 # 频宽 + 世代 -> htmode：AX（802.11ax）→ HE，BE（802.11be）→ EHT
 case "$WIFI_2G_MODE" in
@@ -99,7 +54,7 @@ esac
 validate_wireless() {
 	local ssid_bytes key_len w m
 	[ -n "$WRT_SSID" ] ||
-		fail "Wi-Fi 名称为空：请检查 Config/WIFI-DEFAULT.txt 的 WRT_SSID 或工作流输入 WRT_SSID"
+		fail "Wi-Fi 名称为空：请检查 Config/OWRT-DEFAULT.txt 的 WRT_SSID 或工作流输入 WRT_SSID"
 
 	ssid_bytes="$(printf '%s' "$WRT_SSID" | wc -c | tr -d '[:space:]')"
 	[ "$ssid_bytes" -le 32 ] ||
@@ -266,7 +221,7 @@ command -v uci >/dev/null 2>&1 || exit 0
 uci -q show wireless >/dev/null 2>&1 || exit 0
 
 # 幂等：默认值未变则不覆盖，保留用户在 LuCI 里的修改；
-# 改了 Config/WIFI-DEFAULT.txt（签名变化）才重新种子。
+# 改了 Config/OWRT-DEFAULT.txt（签名变化）才重新种子。
 if [ -f "\$MARKER" ] && [ "\$(cat "\$MARKER" 2>/dev/null)" = "\$SIGNATURE" ]; then
 	exit 0
 fi
@@ -331,8 +286,20 @@ if [ -f "$CFG_FILE" ]; then
 	sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" $CFG_FILE
 	#修改默认主机名
 	sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
+
+	# ===== 默认时区（北京时间）与 NTP 服务器 =====
+	# 统一由 Scripts/patch-system-defaults.py 改写 generate_static_system()：
+	#   - timezone='CST-8' / zonename='Asia/Shanghai'（不再依赖上游分支的默认值）；
+	#   - NTP 只保留 WRT_NTP_SERVERS 列表（默认 ntp.tencent.com / time.cloudflare.com /
+	#     ntp.aliyun.com），上游其它 NTP 服务器全部删除；
+	#   - 屏蔽 board.json 的 timezone / ntpserver 二次覆盖。
+	# 脚本自带语法检查与自检，定位不到上游结构或结果不符即令构建失败。
+	WRT_TIMEZONE="$WRT_TIMEZONE" \
+		WRT_ZONENAME="$WRT_ZONENAME" \
+		WRT_NTP_SERVERS="$WRT_NTP_SERVERS" \
+		python3 "$SCRIPT_DIR/patch-system-defaults.py" --file "$CFG_FILE" || exit 1
 else
-	warn "未找到 $CFG_FILE：后台地址 / 主机名的源码级注入已跳过"
+	warn "未找到 $CFG_FILE：后台地址 / 主机名 / 时区 / NTP 的源码级注入已跳过"
 fi
 
 #配置文件修改

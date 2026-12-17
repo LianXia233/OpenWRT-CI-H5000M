@@ -11,22 +11,22 @@ on:
         required: true
         type: string
       WRT_THEME:
-        required: true
+        required: false
         type: string
       WRT_NAME:
-        required: true
+        required: false
         type: string
       WRT_SSID:
-        required: true
+        required: false
         type: string
       WRT_WORD:
-        required: true
+        required: false
         type: string
       WRT_IP:
-        required: true
+        required: false
         type: string
       WRT_PW:
-        required: true
+        required: false
         type: string
       WRT_REPO:
         required: true
@@ -42,7 +42,8 @@ on:
         type: string
       WRT_TEST:
         required: false
-        type: string
+        type: boolean
+        default: false
       WRT_MODEM:
         # 本次编译使用的模组插件：MT5700 = LianXia233/luci-app-mt5700，
         # MT5700M = FAN789/luci-app-mt5700m。两者独占同一 AT 串口，
@@ -52,7 +53,13 @@ on:
         type: string
         default: MT5700
 
+permissions:
+  contents: write
+  actions: write
+
 env:
+  # 统一时区口径：所有 date 计算、构建日期、Release 时间戳均为北京时间
+  TZ: Asia/Shanghai
   GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
   WRT_CONFIG: ${{inputs.WRT_CONFIG}}
   WRT_THEME: ${{inputs.WRT_THEME}}
@@ -90,107 +97,6 @@ jobs:
         # node24：actions/checkout@v4 仍运行在已弃用的 Node 20 上
         uses: actions/checkout@v7
 
-      - name: Free Up Disk Space
-        # GitHub ubuntu-26.04 runner 根盘预装 dotnet/android-sdk/ghc 等占用约 25GB，
-        # filogic 全量编译 + ccache 需要 30GB 以上，先清理与编译无关的预装件。
-        # 这些目录不影响 apt 与构建工具链，runner 为一次性环境，删除安全。
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-            /usr/local/share/boost /usr/local/lib/node_modules \
-            /usr/lib/google-cloud-sdk /opt/hostedtoolcache/CodeQL 2>/dev/null || true
-          df -h / /mnt 2>/dev/null || true
-
-      - name: Select Apt Mirror
-        # runner 的 /etc/apt/apt-mirrors.txt 决定 apt 实际下载源，apt 只按优先级取第一个
-        # 「可用」镜像，慢但没报错时不会自动降级。历史事故：2026-11-06 azure 退化到几十
-        # kB/s；2026-11-18（本 run）上游 699 MB 依赖下载被拖到 60 分钟步骤超时。
-        #
-        # 2026-11-18 根因：旧逻辑探测 azure 与 archive 两个「候选」，判定 azure 快
-        # （实测 154 MB/s）便「保持默认」。但 runner 实际生效的源既不是 azure 也不是
-        # archive，而是 /etc/apt/sources.list.d 里硬编码的 us-east-2.ec2.archive.ubuntu.com
-        # （见 apt 输出 Hit:2 http://us-east-2.ec2.archive.ubuntu.com/...）。这个真正在
-        # 下载的源从未被探测——它 bulk 只有约 200 kB/s（79 MB 的 texlive-lang-greek
-        # 走 4 分钟），而探测的两个候选快得毫无参考价值。
-        #
-        # 修复：探测「实际生效源」本身，而不是猜它可能是谁。从 sources 配置解析出当前
-        # host，连同公共候选一起测；只有在实际源本身退化、且备用源明显更快时才切换。
-        timeout-minutes: 5
-        run: |
-          # 测速必须带真实体积：小文件测的是连接建立而不是持续吞吐，会把慢源误判成快源。
-          # 用 universe 的 Packages.xz（15 MB，apt 自己就要下载），Range 只取前 8 MB：
-          # 200 kB/s 时 8 MB 要 40 秒，max-time 25 秒必然超时并现形为 0。
-          probe() {
-            local sp
-            sp=$(curl -sSL -r 0-8388607 -o /dev/null --connect-timeout 10 --max-time 25 \
-              -w '%{speed_download}' "$1" 2>/dev/null || true)
-            echo "${sp:-0}" | cut -d. -f1
-          }
-          . /etc/os-release 2>/dev/null || true
-          IDX="dists/${VERSION_CODENAME:-resolute}/universe/binary-amd64/Packages.xz"
-
-          # 解析 apt 实际生效的 Ubuntu 镜像 host：deb822(.sources) 的 URIs: 或经典
-          # sources.list 的 http(s) URL。去重后逐个探测，覆盖 runner 换区域的情况。
-          CUR_HOST=$(grep -rhoE 'https?://[^ /[:space:]]+/ubuntu/?' \
-            /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list \
-            2>/dev/null | sed 's#/$##' | grep -vE 'security\.ubuntu\.com' | sort -u | head -1 || true)
-          echo "apt 实际生效源：${CUR_HOST:-未识别}"
-
-          measure() {
-            local url="$1" sp
-            sp=$(probe "${url%/}/${IDX}")
-            echo "${sp:-0}"
-          }
-          CUR_SP=0
-          if [ -n "$CUR_HOST" ]; then
-            CUR_SP=$(measure "$CUR_HOST")
-          fi
-          AZ=$(measure "http://azure.archive.ubuntu.com/ubuntu")
-          ALT=$(measure "https://archive.ubuntu.com/ubuntu")
-          echo "apt 批量吞吐实测（字节/秒）：当前实际源=${CUR_SP} azure=${AZ} archive=${ALT}"
-
-          # 健康线 1 MB/s：init 脚本单次 900s 要下约 699 MB，低于 ~800 kB/s 必然超时；
-          # 取 1 MB/s 留余量。探测用 8 MB Range，约 8 秒即可判定，不拖慢本步骤。
-          THRESH=1048576
-          # 判定围绕「实际源」展开：实际源低于阈值视为退化。优先切 archive.ubuntu.com：
-          # 它历史上从未退化、吞吐稳定，只要过阈值且比实际源快一倍即可；azure 曾于
-          # 2026-11-06 bulk 退化，仅作为 archive 也退化时的兜底。实际源健康则不动配置。
-          # CUR_HOST 识别失败时保持默认（安全降级）。
-          if [ "$CUR_SP" -ge "$THRESH" ]; then
-            echo "实际源吞吐正常（${CUR_SP} B/s），保持 runner 默认配置"
-          elif [ -z "$CUR_HOST" ]; then
-            echo "未识别实际源，跳过镜像切换（安全降级）"
-          elif [ "$ALT" -ge "$THRESH" ] && [ "$ALT" -ge $((CUR_SP * 2)) ]; then
-            echo "实际源退化，切换为 archive.ubuntu.com 优先"
-            printf '%s\t%s\n' \
-              'https://archive.ubuntu.com/ubuntu/' 'priority:1' \
-              'https://security.ubuntu.com/ubuntu/' 'priority:2' \
-              'http://azure.archive.ubuntu.com/ubuntu/' 'priority:3' \
-              | sudo tee /etc/apt/apt-mirrors.txt > /dev/null
-            # 关键：sources 里硬编码的实际源 host 必须一并替换，否则 apt 仍走旧源。
-            # 覆盖 ec2 各区域与 azure，兼容 deb822 与经典 sources.list。
-            sudo sed -i -E \
-              -e 's#https?://[^ /[:space:]]*\.archive\.ubuntu\.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' \
-              -e 's#https?://azure\.archive\.ubuntu\.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' \
-              /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list \
-              2>/dev/null || true
-            sudo -E apt -yqq update
-          elif [ "$AZ" -ge "$THRESH" ] && [ "$AZ" -ge "$CUR_SP" ]; then
-            echo "实际源退化，切换为 azure.archive.ubuntu.com 优先"
-            printf '%s\t%s\n' \
-              'http://azure.archive.ubuntu.com/ubuntu/' 'priority:1' \
-              'https://security.ubuntu.com/ubuntu/' 'priority:2' \
-              'https://archive.ubuntu.com/ubuntu/' 'priority:3' \
-              | sudo tee /etc/apt/apt-mirrors.txt > /dev/null
-            sudo sed -i -E \
-              -e 's#https?://[^ /[:space:]]*\.archive\.ubuntu\.com/ubuntu#http://azure.archive.ubuntu.com/ubuntu#g' \
-              -e 's#https?://archive\.ubuntu\.com/ubuntu#http://azure.archive.ubuntu.com/ubuntu#g' \
-              /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list \
-              2>/dev/null || true
-            sudo -E apt -yqq update
-          else
-            echo "所有候选源均退化，保持默认（安全降级）"
-          fi
-
       # 上游初始化脚本统一改由 FluxDown 下载（技能要求：CI 下载走 FluxDown，
       # curl 仅用于探测与安装 CLI）。脚本约 12 KB，单连接即可。
       - name: 下载 init_build_environment.sh（FluxDown）
@@ -203,124 +109,48 @@ jobs:
           segments: '1'
           cache-dir: /tmp
 
-      - name: Initialization Environment
-        # 正常 5~6 分钟。上限 60 分钟：今天这种上游退化必须尽快失败并留下日志，
-        # 而不是像以前那样烧掉 1.5~2.5 小时后连日志都取不到。
+      - name: Initialize Build Environment
+        # 清理预装大件 / apt 换源 / 基础依赖 / 上游 init_build_environment.sh（带重试）/
+        # 北京时间时区 / /mnt/build_wrt 挂载，全部收敛到 .github/scripts/setup-build-env.sh
         timeout-minutes: 60
         env:
           DEBIAN_FRONTEND: noninteractive
-        run: |
-          # apt 全局超时配置：覆盖本步骤及 init_build_environment.sh 内部 apt 调用，
-          # 避免偶发网络挂起导致 job 6 小时超时取消
-          sudo tee /etc/apt/apt.conf.d/99marvis-timeouts >/dev/null <<'EOF'
-          Acquire::Retries "5";
-          Acquire::http::Timeout "60";
-          Acquire::https::Timeout "60";
-          Acquire::ftp::Timeout "60";
-          DPkg::Lock::Timeout "120";
-          Dpkg::Use-Pty "0";
-          EOF
-          # apt 命令超时重试封装
-          # 用法：apt_retry <超时秒数> <apt 子命令及参数...>
-          # 不同命令耗时差异很大（full-upgrade 在 runner 镜像更新后可能要下载数百 MB），
-          # 统一 300 秒会把正常的慢速下载误杀，故超时时间改为按命令传入。
-          #
-          # 关键：`timeout` 必须是 `sudo` 的子进程（sudo 在前），不能写成
-          # `timeout ... sudo apt`。后者超时时只把信号发给 sudo 所在的进程组，
-          # sudo 被 SIGKILL 后无法再转发信号，它拉起的 apt 会成孤儿继续跑并持有
-          # /var/lib/dpkg/lock-frontend —— 于是后续每一次重试都卡在锁上，
-          # 2026-11-06 的 MT5700M job 就是这样连续 3 轮、空烧 30 分钟后 exit 1。
-          # sudo 在前时 timeout 与 apt 同组，SIGTERM/SIGKILL 直接命中 apt。
-          apt_retry() {
-            local tmo="$1"; shift
-            local i
-            for i in 1 2 3; do
-              sudo -E timeout --kill-after=30 "$tmo" apt -yqq \
-                -o Dpkg::Options::=--force-confdef \
-                -o Dpkg::Options::=--force-confold "$@" && return 0
-              echo "apt $* 第 ${i} 次失败或超时（${tmo}s）" >&2
-              # 留下持锁者，下次再出问题时不必猜是谁卡住了 dpkg
-              pgrep -a apt || true
-              sleep 10
-            done
-            return 1
-          }
-          apt_retry 300 purge firefox
-          apt_retry 300 update
-          # 主机系统升级不是编译必需项，失败也不阻塞后续流程，只需修复可能被中断的
-          # dpkg 状态。2026-11-18 事故：apt_retry 600s×3 在慢源下光这一步就烧掉
-          # 30 分钟（首轮即 600s 超时），把步骤 60 分钟预算吃光，必需的
-          # init_build_environment 反而没时间下载依赖。改为单次 300s：镜像已在上一
-          # 步按吞吐择优，full-upgrade 不该再独占重试预算。超时即放弃升级并修复 dpkg。
-          # sudo 在前，timeout 与 apt 同组，信号能命中 apt（原因见 apt_retry 注释）。
-          if ! sudo -E timeout --kill-after=30 300 apt -yqq \
-            -o Dpkg::Options::=--force-confdef \
-            -o Dpkg::Options::=--force-confold full-upgrade; then
-            echo "系统升级失败或超时，修复 dpkg 状态后继续" >&2
-            sudo -E dpkg --configure -a || true
-            sudo -E apt -yqq -f install || true
-          fi
-          apt_retry 300 autoremove --purge
-          apt_retry 300 autoclean
-          apt_retry 300 clean
-          apt_retry 900 install dos2unix libfuse-dev gettext
-          # 官方初始化脚本由上一「FluxDown」步骤下载落盘，本步骤只负责执行重试。
-          # 单次上限 900s（正常 5 分钟，3 倍余量）：3 次全部超时也才 45 分钟，
-          # 仍在步骤 60 分钟上限之内，能带着日志失败而不是被环境回收。
-          INIT_OK=0
-          for i in 1 2 3; do
-            # 下载已由上一「FluxDown」步骤完成，这里只复核文件非空。
-            [ -s /tmp/init_build_environment.sh ] || {
-              echo "::error::init_build_environment.sh 缺失或为空" >&2
-              exit 1
-            }
-            wc -c /tmp/init_build_environment.sh
-            # 上游 check_system() 的代号白名单只到 noble，26.04 会直接 exit 1；
-            # 注入兼容补丁，把脚本内代号映射为已验证的 noble 参数集（补丁幂等）。
-            python3 "$GITHUB_WORKSPACE/.github/scripts/patch-init-env.py"
-            # sudo 在前，让 timeout 与脚本拉起的 apt 同属一个进程组（原因见 apt_retry 注释）
-            if sudo -E timeout --kill-after=30 900 bash /tmp/init_build_environment.sh; then
-              INIT_OK=1
-              break
-            fi
-            echo "init_build_environment 第 ${i} 次失败或超时" >&2
-            pgrep -a apt || true
-            sleep 10
-          done
-          if [ "$INIT_OK" != "1" ]; then
-            echo "init_build_environment 连续失败，终止以避免后续编译无谓耗时" >&2
-            exit 1
-          fi
-          sudo -E systemctl daemon-reload
-          sudo -E timedatectl set-timezone "Asia/Shanghai"
-
-          sudo mkdir -p /mnt/build_wrt
-          sudo chown $USER:$USER /mnt/build_wrt
-          sudo ln -s /mnt/build_wrt $GITHUB_WORKSPACE/wrt
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-build-env.sh"
 
       - name: Initialization Values
         run: |
           # 记录 job 起始时间：Compile Firmware 用它把编译预算收敛到 job 上限之内
           # （前置步骤变慢时自动少给编译时间，而不是跑满预算后撞上 360 分钟被强杀）。
-          echo "JOB_START_EPOCH=$(date +%s)" >> $GITHUB_ENV
+          echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
           # WRT_DATE 继续用于 Release 标签（格式保持不变），WRT_DATE_SHORT 只用于产物名。
           # 两者由同一次 date 取出，避免跨零点时标签日期与文件名日期不一致。
-          WRT_NOW="$(TZ=UTC-8 date +"%y.%m.%d-%H.%M.%S:%Y%m%d")"
-          echo "WRT_DATE=${WRT_NOW%%:*}" >> $GITHUB_ENV
-          echo "WRT_DATE_SHORT=${WRT_NOW##*:}" >> $GITHUB_ENV
+          # 时区来自工作流 env.TZ=Asia/Shanghai（北京时间）。
+          WRT_NOW="$(date +"%y.%m.%d-%H.%M.%S:%Y%m%d")"
+          echo "WRT_DATE=${WRT_NOW%%:*}" >> "$GITHUB_ENV"
+          echo "WRT_DATE_SHORT=${WRT_NOW##*:}" >> "$GITHUB_ENV"
           # v2.7 三仓库统一：资产名用点分日期 YY.MM.DD（与 Tag 同源）+ 架构段，
           # 供 luci-app-online-upgrade 识别日期型版本与架构。
-          echo "WRT_DATE_DOT=$(TZ=UTC-8 date +"%y.%m.%d")" >> $GITHUB_ENV
-          echo "WRT_ARCH=aarch64" >> $GITHUB_ENV
-          echo "WRT_MARK=${GITHUB_REPOSITORY%%/*}" >> $GITHUB_ENV
-          echo "WRT_INFO=${WRT_SOURCE%%/*}" >> $GITHUB_ENV
-          echo "WRT_TARGET=$(grep -m 1 -oP '^CONFIG_TARGET_\K[\w]+(?=\=y)' ./Config/$WRT_CONFIG.txt)" >> $GITHUB_ENV
+          echo "WRT_DATE_DOT=$(date +"%y.%m.%d")" >> "$GITHUB_ENV"
+          echo "WRT_MARK=${GITHUB_REPOSITORY%%/*}" >> "$GITHUB_ENV"
+          echo "WRT_TARGET=$(grep -m 1 -oP '^CONFIG_TARGET_\K[\w]+(?=\=y)' ./Config/$WRT_CONFIG.txt)" >> "$GITHUB_ENV"
           # 机型（OpenWrt 设备名，如 hiveton_h5000m）：产物名只用「机型-模组-日期」，
           # 不再拼接平台/子平台/来源/分支/无线模式等固定信息。两种设备符号写法
           # （MULTI_PROFILE=y/n）都能解析，\K 前的贪婪匹配会落到最后一个 _DEVICE_。
-          echo "WRT_DEVICE=$(grep -oP '^CONFIG_TARGET_[A-Za-z0-9_]+_DEVICE_\K[A-Za-z0-9_]+(?==y)' ./Config/$WRT_CONFIG.txt | head -1)" >> $GITHUB_ENV
-          echo "WRT_KVER=none" >> $GITHUB_ENV
-          echo "WRT_LIST=none" >> $GITHUB_ENV
+          echo "WRT_DEVICE=$(grep -oP '^CONFIG_TARGET_[A-Za-z0-9_]+_DEVICE_\K[A-Za-z0-9_]+(?==y)' ./Config/$WRT_CONFIG.txt | head -1)" >> "$GITHUB_ENV"
+          echo "WRT_KVER=none" >> "$GITHUB_ENV"
+          echo "WRT_LIST=none" >> "$GITHUB_ENV"
+
+          # 架构 / 机型显示名 / 变体 / 源码 owner 统一由 .github/ci-config.json 提供
+          CFG_ENV="$(python3 "$GITHUB_WORKSPACE/.github/scripts/ci_config.py" resolve --config "$WRT_CONFIG" --source "$WRT_SOURCE" --modem "$WRT_MODEM" --format env)"
+          printf '%s\n' "$CFG_ENV" >> "$GITHUB_ENV"
+
+      - name: Load Default Settings
+        # 后台地址 / 密码 / 主机名 / 主题 / 无线参数 / 时区 / NTP 统一从
+        # Config/OWRT-DEFAULT.txt 读取（加载器 .github/scripts/load-defaults.sh
+        # 与另一仓库共用；调用方显式传入的非空 inputs 优先于文件）。
+        run: |
+          bash "$GITHUB_WORKSPACE/.github/scripts/load-defaults.sh" \
+            "$GITHUB_WORKSPACE/Config/OWRT-DEFAULT.txt"
 
       - name: Clone Code
         run: |
@@ -367,22 +197,8 @@ jobs:
           fi
 
       - name: Update Feeds
-        run: |
-          cd ./wrt/
-
-          ./scripts/feeds update -a
-          ./scripts/feeds install -a
-
-          # 2026-10-17 修复：immortalwrt/packages 合并官方源（dd29469e22）后
-          # miniupnpd 升级到 2.3.11，feed 自带的 020-descr-filter-fix.patch
-          # 针对的是旧版解析器，其全部改动（upnppermissions.c 解析器重写、
-          # upnppermissions.h 的 const char * 签名）已被 2.3.11 上游吸收，
-          # 继续打补丁会因 7 个 hunk 中 5 个失败而中断所有平台的编译。
-          # 删除该过时补丁，无功能损失；上游刷新补丁后可移除本 workaround。
-          if [[ -f feeds/packages/net/miniupnpd/patches/020-descr-filter-fix.patch ]]; then
-            rm -f feeds/packages/net/miniupnpd/patches/020-descr-filter-fix.patch
-            echo "Removed obsolete miniupnpd patch 020-descr-filter-fix.patch (merged upstream in miniupnpd 2.3.11)"
-          fi
+        # feeds update/install 与上游补丁 workaround 统一在 .github/scripts/update-feeds.sh
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/update-feeds.sh"
 
       - name: Custom Packages
         run: |
@@ -1181,95 +997,9 @@ jobs:
           echo "======================="
 
       - name: Package Firmware
-        run: |
-          cd ./wrt/ && mkdir ./upload/
-
-          # 产物统一命名：<机型>-<模组插件>-<编译日期>[-<镜像类型>].<扩展名>
-          # 机型取 OpenWrt 设备定义里的 DEVICE_MODEL（H5000M），模组插件取
-          # WRT_MODEM（MT5700 / MT5700M），编译日期用 YYYYMMDD（WRT_DATE_SHORT）。
-          # 镜像类型后缀必须保留：同次构建可能产出多个完整镜像格式，去掉后会互相
-          # 覆盖；也便于 OTA 与下载页精确识别主固件。
-          # 源码/分支/时间戳等固定信息保留在 Release 标签与描述里，不再堆进文件名。
-          if [ -z "${WRT_DEVICE:-}" ]; then
-            echo "::error::未能从 Config/$WRT_CONFIG.txt 解析目标设备（CONFIG_TARGET_*_DEVICE_*=y），无法生成产物名"
-            exit 1
-          fi
-          WRT_MODEL=$(grep -rhA10 "^define Device/$WRT_DEVICE$" target/linux/*/image/*.mk 2>/dev/null \
-            | sed -n 's/^[[:space:]]*DEVICE_MODEL[[:space:]]*:=[[:space:]]*//p' | head -1)
-          WRT_MODEL="${WRT_MODEL:-$WRT_DEVICE}"
-          # v2.7 三仓库统一：<机型>-<模组>-<架构>-<YY.MM.DD>-<类型>.<ext>
-          ASSET_PREFIX="${WRT_MODEL}-${WRT_MODEM}-${WRT_ARCH}-${WRT_DATE_DOT}"
-          echo "产物前缀：$ASSET_PREFIX（设备 ${WRT_DEVICE}，架构 ${WRT_ARCH}）"
-
-          if [[ $WRT_TEST != 'true' ]]; then
-            echo "WRT_KVER=$(find ./bin/targets/ -type f -name "*.manifest" -exec grep -oP '^kernel - \K[\d\.]+' {} \;)" >> $GITHUB_ENV
-            echo "WRT_LIST=$(find ./bin/targets/ -type f -name "*.manifest" -exec grep -oP '^luci-(app|theme)[^ ]*' {} \; | tr '\n' ' ')" >> $GITHUB_ENV
-
-            find ./bin/targets/ -iregex ".*\(buildinfo\|json\|sha256sums\|packages\)$" -exec rm -rf {} +
-
-            # 只发布「可直接刷写的完整固件」：按镜像类型白名单精确挑选。
-            # 旧逻辑按设备名 + 扩展名粗筛，会把 kernel.bin / rootfs.img.gz 等散件
-            # 一并搬进 upload，且 ${FILE##*.} 对 .img.gz 只取到 gz，扩展名被截断。
-            # 现在从文件名剥离平台/设备/squashfs 前缀得到 IMG_SLUG，非白名单留在
-            # bin/targets 随 make clean 回收。
-            for FILE in $(find ./bin/targets/ -type f -iname "*$WRT_DEVICE*") ; do
-              BASE="$(basename "$FILE")"
-              EXT="$(printf '%s' "$BASE" | cut -d '.' -f 2-)"
-              NAME="$(printf '%s' "$BASE" | cut -d '.' -f 1)"
-              IMG_SLUG="$(printf '%s' "$NAME" | sed -E \
-                -e "s/^.*${WRT_DEVICE}-//" \
-                -e 's/^squashfs-//' \
-                -e 's/^initramfs-//')"
-              case "$IMG_SLUG" in
-                sysupgrade|factory|combined|combined-efi|image|image-efi)
-                  NEW_FILE="$ASSET_PREFIX-$IMG_SLUG.$EXT"
-                  if [ -e "./upload/$NEW_FILE" ]; then
-                    echo "::error::产物名冲突：$NEW_FILE（同一镜像类型出现多个文件），拒绝发布以免互相覆盖"
-                    exit 1
-                  fi
-                  mv -f "$FILE" "./upload/$NEW_FILE"
-                  echo "[keep]   $BASE -> $NEW_FILE" ;;
-                *)
-                  echo "[filter] $BASE (slug=${IMG_SLUG:-空})" ;;
-              esac
-            done
-
-            # 发布前自检：upload 必须非空，且每个文件都命中固件文件名白名单。
-            # 上游产物结构变化时宁可构建失败，也不要发空 Release 或混进杂项。
-            UPLOAD_COUNT=$(find ./upload/ -maxdepth 1 -type f | wc -l)
-            if [ "$UPLOAD_COUNT" -eq 0 ]; then
-              echo "::error::upload 为空，未产出任何完整固件，拒绝发布"
-              exit 1
-            fi
-            for f in ./upload/*; do
-              [ -f "$f" ] || continue
-              case "$(basename "$f")" in
-                *-sysupgrade.bin|*-factory.bin|*-sysupgrade.itb|*-factory.itb|*-combined.img.gz|*-combined.vmdk|*-combined-efi.img.gz|*-combined-efi.vmdk|*-image.iso|*-image-efi.iso) ;;
-                *) echo "::error::upload 出现非固件文件：$(basename "$f")"; exit 1 ;;
-              esac
-            done
-            echo "=== 待发布固件（$UPLOAD_COUNT 个）==="
-            ls -lh ./upload/
-
-            # 固件 SHA256 表：luci-app-online-upgrade v2 的 github.rs 会依次找
-            # expected_sha256 配置 -> sha256sums / <固件>.sha256 资产 -> Release
-            # 正文里「含目标文件名的 64 位 hex 行」。预设里 expected_sha256 留空，
-            # CI 又已过滤掉所有非固件资产，因此把标准 sha256sum 格式写进 Release
-            # 正文，既不新增资产、也不占用 UCI 键，OTA 就能真正比对完整性。
-            # $GITHUB_ENV 用 heredoc 传多行值，Release body 再以环境变量引用。
-            {
-              echo "WRT_SHA256_TABLE<<WRT_SHA256_EOF"
-              echo ""
-              echo "### 固件校验（SHA256）"
-              echo ""
-              echo '```'
-              ( cd ./upload && sha256sum * )
-              echo '```'
-              echo "WRT_SHA256_EOF"
-            } >> "$GITHUB_ENV"
-
-            make clean -j$(nproc)
-          fi
+        # 产物挑选 / 重命名（<机型>-<模组>-<架构>-<YY.MM.DD>-<类型>.<ext>）/ SHA256 表
+        # 全部在 .github/scripts/package-firmware.sh；命名规则与旧版逐字节一致。
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/package-firmware.sh"
 
       - name: Release Firmware
         if: env.WRT_TEST != 'true'
@@ -1290,7 +1020,7 @@ jobs:
             ./wrt/upload/*-image.iso
             ./wrt/upload/*-image-efi.iso
           body: |
-            Hiveton H5000M (MT5700M) 定制固件 · 基于 ImmortalWrt
+            ${{ env.WRT_MODEL }} 定制固件 · 基于 ImmortalWrt
 
             源码：${{env.WRT_REPO}}
             分支：${{env.WRT_BRANCH}}
@@ -1328,41 +1058,7 @@ jobs:
         env:
           GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
         run: |
-          set -euo pipefail
-
-          REPO="${{ github.repository }}"
-          CUR_TAG="${WRT_CONFIG}-${WRT_INFO}-${WRT_BRANCH}-${WRT_MODEM}-${WRT_DATE}"
-          PREFIX="${WRT_CONFIG}-${WRT_INFO}-${WRT_BRANCH}-${WRT_MODEM}-"
-
-          echo ">>> 清理历史 Releases（前缀 ${PREFIX}，保留本次 ${CUR_TAG}）"
-
-          # 1. 分页拉取全部非草稿 Release（先取全量再删，避免边翻页边删除漏项）
-          ALL=$(mktemp)
-          PAGE=1
-          while :; do
-            DATA=$(gh api "repos/${REPO}/releases?per_page=100&page=${PAGE}" \
-              --jq '.[] | select(.draft==false) | "\(.id)\t\(.tag_name)"')
-            [ -z "${DATA}" ] && break
-            printf '%s\n' "${DATA}" >> "${ALL}"
-            PAGE=$((PAGE + 1))
-          done
-
-          # 2. 仅删除同组（同配置 + 同模组）的历史 Tag，本次 Tag 始终保留
-          DELETED=0
-          while IFS=$'\t' read -r RID RTAG; do
-            [ -z "${RID}" ] && continue
-            case "$RTAG" in
-              "$PREFIX"*) ;;
-              *) continue ;;
-            esac
-            [ "$RTAG" = "$CUR_TAG" ] && continue
-
-            echo "  [delete] ${RTAG} (id=${RID})"
-            gh api "repos/${REPO}/releases/${RID}" -X DELETE --silent || true
-            # 二次确认：部分情况下 Tag 不会随 Release 自动删除
-            gh api "repos/${REPO}/git/refs/tags/${RTAG}" -X DELETE --silent 2>/dev/null || true
-            DELETED=$((DELETED + 1))
-          done < "${ALL}"
-
-          rm -f "${ALL}"
-          echo "=== 已清理 ${DELETED} 个历史 Release，保留 ${CUR_TAG} ==="
+          # 发布成功后再清理「同配置 + 同源码分支 + 同模组」的历史 Release，本次 Tag 始终保留
+          bash "$GITHUB_WORKSPACE/.github/scripts/clean-old-releases.sh" \
+            --group-prefix "${WRT_CONFIG}-${WRT_INFO}-${WRT_BRANCH}-${WRT_MODEM}-" \
+            --keep-tag "${WRT_CONFIG}-${WRT_INFO}-${WRT_BRANCH}-${WRT_MODEM}-${WRT_DATE}"

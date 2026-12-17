@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 VIKINGYFY
 
-# CI 项目
+# 手动单配置编译（两套模组插件各编一套固件）
+#
+# 选项列表与 .github/ci-config.json 保持一致；源码仓库 → 分支的映射、
+# 机型/架构元数据与模组列表全部由该配置提供，工作流不再硬编码，
+# 也不再需要手动选择 BRANCH（避免仓库与分支组合出错）。
 name: WRT-BUILD
 
-# CI 计划
 on:
-  # 手动编译
   workflow_dispatch:
     inputs:
       CONFIG:
@@ -17,18 +19,13 @@ on:
         options:
           - MEDIATEK-WIFI-YES
       SOURCE:
-        description: '源码仓库'
+        description: '源码仓库（分支自动匹配）'
         default: 'VIKINGYFY/immortalwrt'
         required: true
         type: choice
         options:
           - VIKINGYFY/immortalwrt
           - immortalwrt/immortalwrt
-      BRANCH:
-        description: '源码分支（VIKINGYFY 用 owrt，immortalwrt 用 master）'
-        default: 'owrt'
-        required: true
-        type: string
       PACKAGE:
         description: '手动调整插件包，多个请用换行隔开'
         required: false
@@ -39,45 +36,59 @@ on:
         required: true
         type: boolean
 
-# CI 权限
-permissions: write-all
+permissions:
+  contents: write
+  actions: write
 
-# CI 任务
+env:
+  TZ: Asia/Shanghai
+
 jobs:
+  # 校验所选配置与源码仓库，自动推导分支与模组矩阵
+  resolve:
+    name: Resolve Build Target
+    runs-on: ubuntu-26.04
+    outputs:
+      config: ${{ steps.resolve.outputs.config }}
+      source: ${{ steps.resolve.outputs.source }}
+      branch: ${{ steps.resolve.outputs.branch }}
+      model: ${{ steps.resolve.outputs.model }}
+      modems: ${{ steps.resolve.outputs.modems }}
+    steps:
+      - name: Checkout Projects
+        uses: actions/checkout@v7
+
+      - name: Resolve Target
+        id: resolve
+        env:
+          CONFIG: ${{ inputs.CONFIG }}
+          SOURCE: ${{ inputs.SOURCE }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/ci_config.py resolve \
+            --config "$CONFIG" --source "$SOURCE" --format gha >> "$GITHUB_OUTPUT"
+          {
+            echo "### 编译目标"
+            echo ""
+            echo "- 配置：\`$CONFIG\`"
+            echo "- 源码：\`$SOURCE\`（分支由 .github/ci-config.json 自动匹配）"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   config:
-    name: ${{ inputs.CONFIG }} · ${{ matrix.MODEM }}
+    name: ${{ needs.resolve.outputs.config }} · ${{ matrix.MODEM }}
+    needs: resolve
     # 两套模组插件独占同一 AT 串口，每次构建固定各编一套固件（两个并行作业），
     # 无需在触发时选择；一套失败不影响另一套。
     strategy:
       fail-fast: false
       matrix:
-        MODEM: [MT5700, MT5700M]
-    # 调用公用编译核心 WRT-CORE.yml
+        MODEM: ${{ fromJSON(needs.resolve.outputs.modems) }}
     uses: ./.github/workflows/WRT-CORE.yml
     with:
-      # 编译配置
-      WRT_CONFIG: ${{ inputs.CONFIG }}
-      # 默认主题（vantage；aurora 仍编入固件，可在系统设置里切回）
-      WRT_THEME: vantage
-      # 默认主机名
-      WRT_NAME: OWRT
-      # 默认 WIFI 名称
-      WRT_SSID: OWRT
-      # 默认 WIFI 密码
-      WRT_WORD: 12345678
-      # 默认地址
-      WRT_IP: 192.168.10.1
-      # 默认密码，仅作提示，修改无用
-      WRT_PW: 无
-      # 源码链接
-      WRT_REPO: https://github.com/${{ inputs.SOURCE }}.git
-      # 源码分支
-      WRT_BRANCH: ${{ inputs.BRANCH }}
-      # 源码名称
-      WRT_SOURCE: ${{ inputs.SOURCE }}
-      # 模组插件（由矩阵传入，两套固件各编一套）
+      WRT_CONFIG: ${{ needs.resolve.outputs.config }}
+      WRT_REPO: https://github.com/${{ needs.resolve.outputs.source }}.git
+      WRT_BRANCH: ${{ needs.resolve.outputs.branch }}
+      WRT_SOURCE: ${{ needs.resolve.outputs.source }}
       WRT_MODEM: ${{ matrix.MODEM }}
-      # 插件调整
       WRT_PACKAGE: ${{ inputs.PACKAGE }}
-      # 仅输出配置文件
       WRT_TEST: ${{ inputs.TEST }}

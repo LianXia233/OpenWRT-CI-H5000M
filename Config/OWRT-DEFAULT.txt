@@ -1,0 +1,83 @@
+# =====================================================================
+#  OWRT-DEFAULT.txt —— 显式默认出厂配置（网络 / Wi-Fi / 系统参数）
+# =====================================================================
+#
+#  【作用】
+#  本文件是固件出厂默认参数的唯一来源，集中管理后台地址、系统标识、
+#  Wi-Fi 名称 / 密钥 / 加密 / 频宽、国家码、时区与 NTP 服务器等全部默认值。
+#  （文件名与 H5000M-CI-Qmodem 仓库保持一致，均为 Config/OWRT-DEFAULT.txt）
+#  构建时由 WRT-CORE 的 Load Default Settings 步骤（.github/scripts/load-defaults.sh）
+#  读取并写入环境变量，再由 Scripts/Settings.sh 注入固件。
+#
+#  【优先级】
+#  工作流 inputs（WRT_IP / WRT_PW / WRT_SSID / WRT_WORD 等）显式传入的非空值
+#  > 本文件 > 脚本内置兜底。
+#
+#  【解析规则】
+#  1. 仅接受 KEY=VALUE；键名必须在白名单内，否则告警并忽略。
+#  2. 值可用单引号或双引号包裹，此时值内可含空格与 #。
+#  3. 未加引号时，「空白 + #」之后视为行尾注释。
+#  4. 语法错误会带行号终止编译 —— 不会静默以空值注入。
+#
+#  【取值约束（编译期校验，违反直接报错）】
+#  SSID      1–32 字节，不含控制字符，不含 ' 与 \
+#  密码       8–63 位可打印 ASCII（0x20–0x7E），不含 ' 与 \；
+#             仅当加密方式为 none 时允许留空
+#  国家码     2 位大写字母（CN / US / JP ...）
+#  加密方式   none / psk / psk2 / psk-mixed / sae / sae-mixed 及 +ccmp / +tkip 变体
+#  频宽       20 / 40 / 80 / 160 / 320（MHz）
+#  WiFi 版本  AX = 802.11ax / BE = 802.11be
+# =====================================================================
+
+# ============================== 后台管理 ==============================
+# 后台管理地址（Web 登录 IPv4 地址 / 设备 LAN 口 IP）
+WRT_IP=192.168.10.1
+
+# 后台登录密码提示文本（仅用于 Release 发布说明展示，不影响固件实际密码）
+WRT_PW=无
+
+# 系统主机名（LuCI 状态页 / SSH 提示符中显示的名称）
+WRT_NAME=OWRT
+
+# 默认 Web 主题（aurora 仍会随固件编入，可在「系统 → 语言和界面」切回）
+WRT_THEME=vantage
+
+# ============================== 国家与时区 ==============================
+# 国家 / 地区码：决定可用信道、最大发射功率与合规频段
+# 常见取值：CN（中国）/ US（美国）/ DE（德国）/ GB（英国）/ SG（新加坡）
+WIFI_COUNTRY=CN
+
+# 系统时区：POSIX 时区串与 IANA 时区名需成对配置
+#   WRT_TIMEZONE   POSIX 格式，如 CST-8（东八区，固定 8 小时偏移的写法）
+#   WRT_ZONENAME   IANA 格式，如 Asia/Shanghai（支持夏令时的完整时区名）
+# 构建时由 Scripts/patch-system-defaults.py 写入 base-files/config_generate，
+# 同时屏蔽 board.json 的二次覆盖，保证出厂默认即为北京时间。
+WRT_TIMEZONE=CST-8
+WRT_ZONENAME=Asia/Shanghai
+
+# 默认 NTP 服务器（空格分隔；固件出厂 system.ntp.server 只保留这里的列表，
+# 上游默认的其它 NTP 服务器会在构建期全部删除）
+WRT_NTP_SERVERS="ntp.tencent.com time.cloudflare.com ntp.aliyun.com"
+
+# ---- Wi-Fi 身份 ----
+# 工作流已通过 WRT_SSID / WRT_WORD 传入时以工作流为准，此处仅作本地手动
+# 构建的兜底值（两者留空则不会影响定时构建）。
+WRT_SSID=OWRT
+WRT_WORD=12345678
+
+# ---- 加密 ----
+# 加密方式：psk-mixed（WPA/WPA2 混合，兼容新老终端）/ psk2 / sae-mixed / sae / none
+WIFI_ENCRYPTION=psk-mixed
+
+# ---- 频宽与世代 ----
+# 2.4G 频宽（MHz）：20 / 40
+WIFI_2G_WIDTH=40
+
+# 5G 频宽（MHz）：20 / 40 / 80 / 160（320 仅限 6GHz，本机不使用）
+WIFI_5G_WIDTH=160
+
+# WiFi 版本世代：AX = 802.11ax（htmode 前缀 HE）/ BE = 802.11be（前缀 EHT）
+# H5000M（MT7987A + MT7996E）为 WiFi7，如需 EHT 请改为 BE；
+# 保持 AX 时上游驱动会按硬件能力自动回落，不会导致射频起不来。
+WIFI_2G_MODE=AX
+WIFI_5G_MODE=AX

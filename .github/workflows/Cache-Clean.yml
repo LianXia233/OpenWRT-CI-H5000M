@@ -1,47 +1,46 @@
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 VIKINGYFY
 
+# Actions 缓存清理（逻辑在 .github/scripts/cache-clean.sh，两个仓库共用）
+#   默认 keep-latest：每个缓存前缀保留最新一份，其余旧条目删除（不触发冷编译）
+#   all：清空全部缓存（彻底清理时手动选择）
 name: Cache-Clean
 
 on:
-  #自动清理：每周一早上4点
+  # 自动清理：每周一早上 4 点（北京时间，UTC 周日 20:00）
   schedule:
     - cron: 0 20 * * 0
-  #手动清理
+  # 手动清理
   workflow_dispatch:
+    inputs:
+      mode:
+        description: '清理模式（keep-latest 仅删旧条目并保留最新一份；all 清空全部缓存）'
+        default: 'keep-latest'
+        required: true
+        type: choice
+        options:
+          - keep-latest
+          - all
 
-permissions: write-all
+permissions:
+  contents: read
+  actions: write
 
 env:
-  GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+  TZ: Asia/Shanghai
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 jobs:
   cleanup:
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout Projects
-        # node24：actions/checkout@v4 仍运行在已弃用的 Node 20 上
         uses: actions/checkout@v7
 
       - name: Cache Clean
-        run: |
-          # 只清理同一缓存前缀下的旧条目，始终保留每个前缀最新的一份。
-          # 此前 `gh cache delete --all` 会在每周清理后把次日构建变成冷编译，
-          # 冷编译实测 4 小时以上，极易触发 300 分钟编译预算超时（exit 124）。
-          # 未被使用的缓存 GitHub 会在 7 天后自动回收，无需整库清空。
-          # 对于 rust-* 缓存，其 key 结构为 rust-<lock_hash>-<rustc_rel>，
-          # 需统一归入 rust 前缀以正确保留最新一份并清理历史失效条目。
-          ids=$(gh cache list --limit 100 --json id,key,createdAt \
-            --jq 'def group_prefix: if .key | startswith("rust-") then "rust" else (.key | sub("-[^-]+$"; "")) end;
-                  sort_by(group_prefix, .createdAt)
-                  | group_by(group_prefix)
-                  | map(.[0:-1]) | add // []
-                  | .[].id')
-          if [ -z "$ids" ]; then
-            echo "没有需要清理的旧缓存，保留现有最新缓存用于增量编译。"
-            exit 0
-          fi
-          for id in $ids; do
-            echo "删除旧缓存：$id"
-            gh cache delete "$id"
-          done
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/cache-clean.sh --${{ inputs.mode || 'keep-latest' }}
