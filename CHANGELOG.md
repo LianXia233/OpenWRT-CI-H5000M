@@ -44,6 +44,11 @@
 - `WRT-CORE.yml` 初始化变量同步改为按 `KEY=VALUE` 逐行校验并写入 `GITHUB_ENV`
   （禁止 `eval`），`ci_config.py --format env` 增加换行校验，避免含空格模型名被 shell 误解析。
 
+### CI 失败修复（配置漂移）
+
+- `Config/GENERAL.txt` 移除 `CONFIG_PACKAGE_proto-bonding=y`：上游 `immortalwrt` 主树与
+  packages feed 已无 `proto-bonding` 包，避免 `defconfig` 阶段出现无效请求。
+
 ## [2026-12-07] 修复 Wi-Fi 名称 / 地区码等无线默认值完全失效
 
 ### 背景
