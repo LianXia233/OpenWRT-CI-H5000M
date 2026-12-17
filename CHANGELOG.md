@@ -41,6 +41,8 @@
 - 上游 `luci-app-mt5700` v2.2.0 已移除 `root/usr/libexec/mt5700d/on-uplink.sh`，
   `Smoke Test luci-app-mt5700` 去掉该文件的存在性与 `sh -n` 检查，
   `Scripts/Packages.sh` 的可执行位规范化列表同步清理。
+- `WRT-CORE.yml` 初始化变量同步改为按 `KEY=VALUE` 逐行校验并写入 `GITHUB_ENV`
+  （禁止 `eval`），`ci_config.py --format env` 增加换行校验，避免含空格模型名被 shell 误解析。
 
 ## [2026-12-07] 修复 Wi-Fi 名称 / 地区码等无线默认值完全失效
 

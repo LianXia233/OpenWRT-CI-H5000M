@@ -141,8 +141,22 @@ jobs:
           echo "WRT_LIST=none" >> "$GITHUB_ENV"
 
           # 架构 / 机型显示名 / 变体 / 源码 owner 统一由 .github/ci-config.json 提供
+          # 注意：模型名可能包含空格、中文或括号（如 "Hiveton H5000M (MT5700M)"），
+          # 逐行拆分为 KEY=VALUE 后安全赋值并写入 GITHUB_ENV（禁止 eval 解析）。
           CFG_ENV="$(python3 "$GITHUB_WORKSPACE/.github/scripts/ci_config.py" resolve --config "$WRT_CONFIG" --source "$WRT_SOURCE" --modem "$WRT_MODEM" --format env)"
-          printf '%s\n' "$CFG_ENV" >> "$GITHUB_ENV"
+          while IFS= read -r CFG_LINE; do
+            [ -n "$CFG_LINE" ] || continue
+            CFG_KEY="${CFG_LINE%%=*}"
+            CFG_VAL="${CFG_LINE#*=}"
+            case "$CFG_KEY" in
+              WRT_ARCH|WRT_MODEL|WRT_VARIANT|WRT_INFO) ;;
+              *)
+                echo "::error title=Invalid resolve output::Unexpected key: $CFG_KEY"
+                exit 1
+                ;;
+            esac
+            printf '%s=%s\n' "$CFG_KEY" "$CFG_VAL" >> "$GITHUB_ENV"
+          done <<< "$CFG_ENV"
 
       - name: Load Default Settings
         # 后台地址 / 密码 / 主机名 / 主题 / 无线参数 / 时区 / NTP 统一从
