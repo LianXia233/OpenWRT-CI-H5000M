@@ -333,8 +333,8 @@
 
         <div class="defaults-tip-banner" style="margin-top:20px;">
           <div>
-            <strong>固件文件命名与用途速查</strong>：命名规则为 <code>H5000M-&lt;模组&gt;-&lt;YYYYMMDD&gt;-sysupgrade.bin</code>。
-            MT5700 与 MT5700M 的插件独占同一 AT 串口，<strong>不能混刷</strong>；每个固件的 <code>SHA256</code> 直接写在 Release 说明里，下载后可自行校验。
+            <strong>固件文件命名与用途速查</strong>：命名规则为 <code>H5000M-&lt;模组&gt;-&lt;架构&gt;-&lt;YY.MM.DD&gt;-sysupgrade.bin</code>（如 <code>H5000M-MT5700-aarch64-26.12.21-sysupgrade.bin</code>）。
+            MT5700 与 MT5700M 的插件独占同一 AT 串口，<strong>不可混装于同一系统</strong>；每个固件的 <code>SHA256</code> 直接写在 Release 说明里，下载后可自行校验。
           </div>
         </div>
       </div>
@@ -354,7 +354,7 @@
               <h3>获取并校验固件</h3>
               <span class="step-num-bg">01</span>
             </div>
-            <p>1. 选择对应模组（MT5700 / MT5700M）的 <code>H5000M-&lt;模组&gt;-&lt;YYYYMMDD&gt;-sysupgrade.bin</code>。<br>2. 推荐启用 <strong>ACG2 极速代理</strong>，国内千兆满速直下。<br>3. 对照 Release 正文里的 <strong>SHA256</strong> 校验文件完整性。</p>
+            <p>1. 选择对应模组（MT5700 / MT5700M）的 <code>H5000M-&lt;模组&gt;-aarch64-&lt;YY.MM.DD&gt;-sysupgrade.bin</code>。<br>2. 推荐启用 <strong>ACG2 极速代理</strong>加速下载。<br>3. 对照 Release 正文里的 <strong>SHA256</strong> 校验文件完整性。</p>
           </div>
           <div class="feat-card glass-card">
             <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -431,7 +431,7 @@
     <div class="container">
       <div class="footer-bottom" style="border-top:none; padding-top:0;">
         <div>
-          <strong>OpenWRT-CI-H5000M</strong> · 基于 <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:700;">GPL-3.0 License</a> 开源
+          <strong>OpenWRT-CI-H5000M</strong> · 基于 <a href="https://github.com/LianXia233/OpenWRT-CI-H5000M/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:700;">MIT License</a> 开源
         </div>
         <div style="display:flex; gap:16px;">
           <a href="https://github.com/LianXia233/OpenWRT-CI-H5000M" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>

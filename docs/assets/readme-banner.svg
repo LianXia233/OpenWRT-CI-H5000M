@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+  <title id="title">OpenWRT-CI-H5000M</title>
+  <desc id="desc">Hiveton H5000M 专属固件工厂：同一份配置每次并行构建 MT5700 与 MT5700M 两套互斥固件</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#042F2E"/>
+      <stop offset="52%" stop-color="#0F3D56"/>
+      <stop offset="100%" stop-color="#0C4A6E"/>
+    </linearGradient>
+    <radialGradient id="glowEmerald" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowAmber" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" fill="none" stroke="#67E8F9" stroke-opacity="0.065" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0"/>
+      <stop offset="55%" stop-color="#34D399" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.3"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="320" rx="28" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1200" height="320" rx="28" fill="url(#grid)"/>
+  <circle cx="1010" cy="95" r="220" fill="url(#glowEmerald)"/>
+  <circle cx="1070" cy="255" r="210" fill="url(#glowAmber)"/>
+  <path d="M0 284 C250 236 470 324 760 278 C960 246 1090 262 1200 230 L1200 320 L0 320 Z" fill="url(#wave)"/>
+
+  <!-- Left copy -->
+  <rect x="56" y="40" width="292" height="32" rx="16" fill="#10B981" fill-opacity="0.2" stroke="#34D399" stroke-opacity="0.6"/>
+  <circle cx="75" cy="56" r="4.5" fill="#34D399"/>
+  <text x="88" y="61" font-family="Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="600" letter-spacing="0.6" fill="#D1FAE5">HIVETON H5000M · 专属固件工厂</text>
+
+  <text x="54" y="125" font-family="Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="49" font-weight="800" letter-spacing="-1.2" fill="#FFFFFF">OpenWRT-CI-H5000M</text>
+  <text x="56" y="170" font-family="Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="23" font-weight="600" fill="#6EE7B7">一次编排 · 双路并行 · 模组固件隔离</text>
+  <text x="56" y="205" font-family="Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="15" fill="#CFFAFE" opacity="0.9">同一底板同时产出 MT5700 与 MT5700M 两套固件，按需选用、互不抢口</text>
+
+  <!-- Feature chips -->
+  <g font-family="Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="600" fill="#F1F5F9">
+    <rect x="56" y="240" width="192" height="38" rx="19" fill="#FFFFFF" fill-opacity="0.08" stroke="#6EE7B7" stroke-opacity="0.3"/>
+    <circle cx="76" cy="259" r="4.5" fill="#34D399"/>
+    <text x="89" y="264">MT7987A · Wi-Fi 7</text>
+
+    <rect x="260" y="240" width="160" height="38" rx="19" fill="#FFFFFF" fill-opacity="0.08" stroke="#67E8F9" stroke-opacity="0.28"/>
+    <circle cx="280" cy="259" r="4.5" fill="#38BDF8"/>
+    <text x="293" y="264">双温感风扇调速</text>
+
+    <rect x="432" y="240" width="144" height="38" rx="19" fill="#FFFFFF" fill-opacity="0.08" stroke="#6EE7B7" stroke-opacity="0.28"/>
+    <circle cx="452" cy="259" r="4.5" fill="#10B981"/>
+    <text x="465" y="264">网络模式热备</text>
+
+    <rect x="588" y="240" width="74" height="38" rx="19" fill="#FFFFFF" fill-opacity="0.08" stroke="#FCD34D" stroke-opacity="0.32"/>
+    <circle cx="607" cy="259" r="4.5" fill="#FBBF24"/>
+    <text x="618" y="264">MIT</text>
+  </g>
+
+  <!-- Left router card -->
+  <rect x="804" y="112" width="134" height="96" rx="20" fill="#FFFFFF" fill-opacity="0.09" stroke="#67E8F9" stroke-opacity="0.42" stroke-width="1.5"/>
+  <g fill="none" stroke="#6EE7B7" stroke-width="2.4" stroke-linecap="round">
+    <line x1="838" y1="126" x2="834" y2="117"/>
+    <line x1="904" y1="126" x2="908" y2="117"/>
+    <rect x="832" y="126" width="78" height="20" rx="6" fill="#10B981" fill-opacity="0.22"/>
+    <circle cx="845" cy="136" r="2.3" fill="#34D399"/>
+    <circle cx="855" cy="136" r="2.3" fill="#34D399" opacity="0.8"/>
+    <path d="M886 136h15" stroke="#A7F3D0"/>
+  </g>
+  <text x="871" y="174" text-anchor="middle" font-family="Inter, 'Segoe UI', sans-serif" font-size="18" font-weight="800" fill="#FFFFFF">H5000M</text>
+  <text x="871" y="193" text-anchor="middle" font-family="Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" fill="#A7F3D0">单一 CI 配置</text>
+
+  <!-- Dual parallel lanes -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M938 160 C968 160 968 90 1000 90" stroke="#34D399" stroke-opacity="0.22" stroke-width="9"/>
+    <path d="M938 160 C968 160 968 90 1000 90" stroke="#34D399" stroke-width="3"/>
+    <path d="M938 160 C968 160 968 236 1000 236" stroke="#FBBF24" stroke-opacity="0.2" stroke-width="9"/>
+    <path d="M938 160 C968 160 968 236 1000 236" stroke="#FBBF24" stroke-width="3"/>
+  </g>
+  <circle cx="942" cy="160" r="5.5" fill="#E0F2FE"/>
+
+  <!-- Lane cards -->
+  <g font-family="Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <rect x="1000" y="54" width="158" height="72" rx="16" fill="#10B981" fill-opacity="0.16" stroke="#34D399" stroke-opacity="0.62"/>
+    <circle cx="1020" cy="79" r="5" fill="#34D399"/>
+    <text x="1032" y="86" font-size="20" font-weight="800" fill="#FFFFFF">MT5700</text>
+    <text x="1016" y="111" font-size="12" fill="#A7F3D0">mt5700d · Rust 栈</text>
+
+    <rect x="1000" y="200" width="158" height="72" rx="16" fill="#F59E0B" fill-opacity="0.16" stroke="#FBBF24" stroke-opacity="0.62"/>
+    <circle cx="1020" cy="225" r="5" fill="#FBBF24"/>
+    <text x="1032" y="232" font-size="19" font-weight="800" fill="#FFFFFF">MT5700M</text>
+    <text x="1016" y="257" font-size="12" fill="#FDE68A">luci-app-mt5700m</text>
+
+    <rect x="1012" y="144" width="134" height="30" rx="15" fill="#042F2E" fill-opacity="0.9" stroke="#67E8F9" stroke-opacity="0.35"/>
+    <text x="1079" y="164" text-anchor="middle" font-size="12" font-weight="600" fill="#BAE6FD">AT 串口互斥保护</text>
+  </g>
+</svg>

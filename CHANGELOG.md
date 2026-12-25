@@ -2,6 +2,27 @@
 
 本仓库的所有重要变更都会记录在此文件中。
 
+## [2026-12-25] 文档体系重构：README 视觉升级、现状校准与固件门户解析修复
+
+### 文档与视觉
+
+- 全新设计仓库专属矢量横幅 `docs/assets/readme-banner.svg`（深青/海洋蓝渐变 + H5000M 到 MT5700/MT5700M 双路分叉插画，突出 AT 串口互斥保护）。
+- 重构 `README.md`：双排徽章与显式锚点导航、双模组对比与场景选型表格、高亮提示块与折叠面板、FAQ 及姊妹仓库生态互链。
+- 新增专题文档：`docs/build-system.md`（配置 × 模组矩阵、互斥强校验、Rust 预编译 Makefile 钩子与分组清理）与 `docs/customization.md`（Fork 上线、开启默认 Wi-Fi 7 BE 模式、模组矩阵调整与本地构建模拟）。
+- 同步更新 GitHub 仓库 About 描述与 Topics（修正「每日自动构建」为每周一自动构建，并完整体现每次并行产出 MT5700 与 MT5700M 两套固件）。
+
+### 事实校准（仅文档与静态展示修正，不改变编译逻辑）
+
+- 许可证徽章、页脚与固件门户页脚由旧版误写的 GPL-3.0 更正为仓库实际 LICENSE 的 **MIT**。
+- 校准 v2.7 OTA 规则：固件实际已使用 `tag='latest'` + 独立 `tag_rule`、带 `aarch64` 与点分日期的 `firmware_pattern` 以及 `/etc/online-upgrade/firmware-version` 版本标记文件；重写 README 原先关于「Tag 末尾时分秒当版本显示」的过时说明，并提供旧固件 SSH 免下载过渡命令。
+- 校准出厂 Wi-Fi 频宽世代：硬件支持 Wi-Fi 7，但 `OWRT-DEFAULT.txt` 当前 `WIFI_2G_MODE=AX` / `WIFI_5G_MODE=AX` 默认输出 `HE40`/`HE160`，并给出改 `BE` 开启默认 `EHT` 的方法。
+- 校准手动 `WRT-BUILD` 参数（`TEST` 默认 `false`，修改 IP/SSID 应编辑 `OWRT-DEFAULT.txt` 而非手动表单）与 `Auto-Clean` 手动触发默认参数清空全部 Releases 的风险提示。
+
+### 在线固件门户（`index.html` / `assets/app.js`）
+
+- 修复 `assets/app.js` 的 `ASSET_RE` 仍匹配旧 `<YYYYMMDD>` 命名、导致所有 v2.7 资产落入兜底正则且 `primary` 全为 `false`（主固件标签丢失、日期为空）的问题；现 v2.7 与旧版日期格式均能正确解析并突出标记 `sysupgrade` 主固件。
+- 更新门户中过时的「每日构建」「YYYYMMDD 命名」与固件命名提示，修正固件文件说明区的描述文案。
+
 ## [2026-12-17] CI 配置解耦与规范化；固件默认北京时间 + 指定三台 NTP
 
 ### 配置解耦

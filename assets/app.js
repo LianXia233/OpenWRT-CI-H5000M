@@ -43,26 +43,48 @@
     });
   }
 
-  const ASSET_RE = /^H5000M-(MT5700M|MT5700)-(\d{8})-(sysupgrade|factory|combined(?:-efi)?|image(?:-efi)?)\.(bin|itb|img\.gz|vmdk|iso)$/;
+  const ASSET_RE = /^H5000M-(MT5700M|MT5700)-([a-z0-9]+(?:-[a-z0-9]+)?)-(\d{2}\.\d{2}\.\d{2})-(sysupgrade|factory|combined(?:-efi)?|image(?:-efi)?)\.(bin|itb|img\.gz|vmdk|iso)$/i;
+  const LEGACY_DATE_RE = /^H5000M-(MT5700M|MT5700)-(\d{8})-(sysupgrade|factory|combined(?:-efi)?|image(?:-efi)?)\.(bin|itb|img\.gz|vmdk|iso)$/i;
   const LEGACY_RE = /^H5000M-(MT5700M|MT5700)-.+\.(bin|itb|img\.gz|vmdk|iso)$/;
 
   function parseAssetName(name) {
     const n = name || '';
     const m = ASSET_RE.exec(n);
     if (m) {
-      const d = m[2];
       return {
         modem: m[1],
+        arch: m[2],
+        date: ('20' + m[3]).replace(/\./g, '-'),
+        slug: m[4],
+        ext: m[5],
+        primary: m[4] === 'sysupgrade',
+        legacy: false
+      };
+    }
+    const ld = LEGACY_DATE_RE.exec(n);
+    if (ld) {
+      const d = ld[2];
+      return {
+        modem: ld[1],
+        arch: '',
         date: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`,
-        slug: m[3],
-        ext: m[4],
-        primary: m[3] === 'sysupgrade',
+        slug: ld[3],
+        ext: ld[4],
+        primary: ld[3] === 'sysupgrade',
         legacy: false
       };
     }
     const l = LEGACY_RE.exec(n);
     if (l) {
-      return { modem: l[1], date: '', slug: '', ext: l[2], primary: false, legacy: true };
+      return {
+        modem: l[1],
+        arch: '',
+        date: '',
+        slug: '',
+        ext: l[2],
+        primary: /-sysupgrade\.bin$/i.test(n),
+        legacy: true
+      };
     }
     return null;
   }
@@ -83,7 +105,7 @@
       .filter(x => x.info);
 
     if (items.length === 0) {
-      return `<p style="font-size:0.84rem; color:var(--text-muted); padding:8px 0;">本 Release 暂无可识别的完整固件（可能仍在上传，或已被每日清理移除）。</p>`;
+      return `<p style="font-size:0.84rem; color:var(--text-muted); padding:8px 0;">本 Release 暂无可识别的完整固件（可能仍在上传，或已被历史版本清理移除）。</p>`;
     }
 
     const primary = items.find(x => x.info.primary);
@@ -94,6 +116,7 @@
       const badgeClass = isPrimary ? 'fw-badge-fm350' : 'fw-badge-mt';
       const meta = [formatBytes(asset.size)];
       if (info.modem) meta.push(`模组 ${info.modem}`);
+      if (info.arch) meta.push(`架构 ${info.arch}`);
       if (info.date) meta.push(`编译 ${info.date}`);
       if (info.legacy) meta.push('旧命名');
       meta.push(`下载 ${asset.download_count}`);
@@ -135,18 +158,18 @@
           <div>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <h3 style="font-size:1.15rem; font-weight:800;">云端 Actions 自动构建中 / Release 刷新中</h3>
-              <span class="fw-badge fw-badge-base">MTK-AUTO 每日构建</span>
+              <span class="fw-badge fw-badge-base">MTK-AUTO 每周一构建</span>
             </div>
             <p style="font-size:0.84rem; color:var(--text-muted); margin-top:4px;">
-              本项目每天 05:00 定时编译最新主线（VIKINGYFY/owrt），同时产出 MT5700 与 MT5700M 两套固件；编译完成并成功发布后，才会清理旧版本 Releases。
+              本项目每周一 05:00（北京时间）定时并行编译 VIKINGYFY/owrt，同时产出 MT5700 与 MT5700M 两套固件；编译完成并成功发布后，才会按同分组清理旧版本 Releases。
             </p>
           </div>
           <button class="btn btn-secondary btn-sm" onclick="window.appFetchReleases()" type="button">刷新检测</button>
         </div>
         <div class="asset-row">
           <div>
-            <div style="font-family:var(--font-mono); font-weight:700; font-size:0.88rem;">H5000M-&lt;模组&gt;-&lt;YYYYMMDD&gt;-sysupgrade.bin</div>
-            <div style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">每日分别产出 MT5700 / MT5700M 两套系统升级包（各集成模组管理/风扇温控/网络模式/TTYD/HomeProxy）</div>
+            <div style="font-family:var(--font-mono); font-weight:700; font-size:0.88rem;">H5000M-&lt;模组&gt;-&lt;架构&gt;-&lt;YY.MM.DD&gt;-sysupgrade.bin</div>
+            <div style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">每次并行产出 MT5700 / MT5700M 两套系统升级包（各集成模组管理/风扇温控/网络模式/TTYD/HomeProxy）</div>
           </div>
           <span class="fw-badge fw-badge-base">编译完毕即刻发布</span>
         </div>
