@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-overlay="standard">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Hiveton H5000M 5G CPE 定制固件 | 基于 ImmortalWrt &amp; MediaTek Filogic</title>
-  <meta name="description" content="专为联发科 Filogic 平台与鼎桥 MT5700M 5G CPE 路由器打造的高性能全功能定制固件，基于 ImmortalWrt 主线源码构建，支持 GitHub Actions 全自动云端构建。">
-  <meta name="keywords" content="OpenWRT, ImmortalWrt, Hiveton H5000M, MT5700M, 5G CPE, Filogic, 联发科, 锁频, 智能温控, GitHub Actions, 固件下载">
-  <meta property="og:title" content="Hiveton H5000M 5G CPE 定制固件">
-  <meta property="og:description" content="基于 ImmortalWrt 主线，集成 MT5700M 模组驱动、双温感智能风扇温控与网络双链路无缝切换。">
+  <title>Hiveton H5000M 5G CPE 定制固件 | MT5700 / MT5700M 双栈发布门户</title>
+  <meta name="description" content="专为联发科 Filogic H5000M 与鼎桥 MT5700M 模组打造的高性能 5G CPE 定制固件，并行提供 MT5700（Rust 新栈）与 MT5700M（经典栈）两套互斥固件。">
+  <meta name="keywords" content="OpenWRT, ImmortalWrt, Hiveton H5000M, MT5700, MT5700M, 5G CPE, Filogic, 智能温控, GitHub Actions, 固件下载">
+  <meta property="og:title" content="Hiveton H5000M 5G CPE 定制固件门户">
+  <meta property="og:description" content="并行发布 MT5700（Rust 新栈）与 MT5700M（经典栈）固件，内置双温感风扇温控与四模式网络热备。">
   <meta property="og:image" content="https://files.seeusercontent.com/2026/10/31/aE1a/145952531_p1.jpg">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230284c7' stroke-width='2'><path d='M13 10V3L4 14h7v7l9-11h-7z'/></svg>">
   <script>
@@ -15,67 +15,74 @@
       'https://files.seeusercontent.com/2026/10/31/aE1a/145952531_p1.jpg',
       'https://files.seeusercontent.com/2026/06/29/uu4H/bg1.jpg'
     ];
-    (function() {
-      const chosen = window.WALLPAPERS[Math.floor(Math.random() * window.WALLPAPERS.length)];
-      document.documentElement.style.setProperty('--wallpaper-url', "url('" + chosen + "')");
+    window.PAGE_PREFS_KEY = 'h5000m_ci_pages_prefs_v1';
+    (function () {
+      var root = document.documentElement;
+      var prefs = {};
+      try { prefs = JSON.parse(localStorage.getItem(window.PAGE_PREFS_KEY) || '{}') || {}; } catch (e) {}
+      var validWp = window.WALLPAPERS.indexOf(prefs.wallpaperUrl) >= 0;
+      var chosen = validWp ? prefs.wallpaperUrl : window.WALLPAPERS[Math.floor(Math.random() * window.WALLPAPERS.length)];
+      root.style.setProperty('--wallpaper-url', "url('" + chosen + "')");
       window.currentWallpaperUrl = chosen;
+      var mode = prefs.overlayMode || 'standard';
+      if (['standard', 'clear', 'vibrant'].indexOf(mode) >= 0) root.setAttribute('data-overlay', mode);
     })();
   </script>
   <link rel="stylesheet" href="assets/styles.css">
 </head>
-<body data-overlay="standard">
+<body data-overlay="standard" id="top">
   <div class="bg-wallpaper-layer" aria-hidden="true"></div>
   <div class="bg-overlay-layer" aria-hidden="true"></div>
+  <div class="reading-progress" id="readingProgress" aria-hidden="true"></div>
+  <a class="skip-link" href="#mainContent">跳到主要内容</a>
 
   <button class="zen-exit-pill" id="zenExitBtn" type="button">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
     退出纯享壁纸 (ESC)
   </button>
 
   <header class="site-header">
     <div class="container nav-inner">
-      <a href="#" class="brand-logo">
-        <span class="logo-icon">
+      <a href="#top" class="brand-logo" aria-label="返回页面顶部">
+        <span class="logo-icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
         </span>
-        <span>OpenWRT-CI-H5000M</span>
+        <span class="brand-text-wrap"><span class="brand-name">OpenWRT-CI-H5000M</span><span class="brand-badge">双栈固件</span></span>
       </a>
 
-      <nav class="nav-links" id="navLinks">
+      <nav class="nav-links" id="navLinks" aria-label="主导航">
         <a href="#features">核心特性</a>
-        <a href="#exclusive-plugins">专属插件</a>
-        <a href="#specs">默认参数</a>
+        <a href="#exclusive-plugins">方案与插件</a>
         <a href="#downloads">固件下载</a>
+        <a href="#specs">默认参数</a>
         <a href="#guide">刷机教程</a>
         <a href="#proxy-tool">加速服务</a>
       </nav>
 
       <div class="nav-actions">
-        <button class="btn btn-ghost btn-sm" id="wallpaperToggleBtn" type="button" title="壁纸与白色主题设置">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-          <span>壁纸</span>
+        <button class="btn btn-ghost btn-sm" id="wallpaperToggleBtn" type="button" title="壁纸与外观设置" aria-expanded="false" aria-controls="wallpaperPanel">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+          <span class="wp-btn-label">壁纸</span>
         </button>
-
-        <a href="https://github.com/LianXia233/OpenWRT-CI-H5000M" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
-          <span>GitHub</span>
+        <a href="https://github.com/LianXia233/OpenWRT-CI-H5000M" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" title="GitHub 仓库">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
+          <span class="gh-label">GitHub</span>
         </a>
-
-        <button class="btn btn-ghost btn-icon mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="展开菜单">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+        <button class="btn btn-ghost btn-icon mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="展开菜单" aria-expanded="false" aria-controls="navLinks">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
         </button>
 
-        <div class="wallpaper-panel" id="wallpaperPanel">
+        <div class="wallpaper-panel" id="wallpaperPanel" role="region" aria-label="壁纸与外观设置">
           <div class="wp-panel-head">
             <span>壁纸与白色主题</span>
-            <button class="btn btn-ghost btn-sm" id="zenModeBtn" type="button">纯享壁纸</button>
+            <button class="btn btn-ghost btn-xs" id="zenModeBtn" type="button">纯享壁纸</button>
           </div>
-          <div class="wp-section-label"><span>背景壁纸</span></div>
+          <div class="wp-section-label"><span>背景壁纸（原图保留）</span></div>
           <div class="wp-thumbs">
-            <button class="wp-thumb-btn" data-wp-index="0" type="button" title="壁纸 1">
+            <button class="wp-thumb-btn" data-wp-index="0" type="button" title="壁纸 1" aria-label="切换到壁纸 1">
               <img src="https://files.seeusercontent.com/2026/10/31/aE1a/145952531_p1.jpg" alt="壁纸 1" loading="lazy">
             </button>
-            <button class="wp-thumb-btn" data-wp-index="1" type="button" title="壁纸 2">
+            <button class="wp-thumb-btn" data-wp-index="1" type="button" title="壁纸 2" aria-label="切换到壁纸 2">
               <img src="https://files.seeusercontent.com/2026/06/29/uu4H/bg1.jpg" alt="壁纸 2" loading="lazy">
             </button>
           </div>
@@ -86,86 +93,75 @@
             <button class="wp-mode-btn" data-overlay-mode="vibrant" type="button">沉浸透视</button>
           </div>
           <div class="wp-section-label"><span>壁纸虚化</span><span id="blurValLabel">3px</span></div>
-          <input class="wp-range" id="blurSlider" type="range" min="0" max="16" value="3">
+          <input class="wp-range" id="blurSlider" type="range" min="0" max="16" value="3" aria-label="壁纸虚化程度">
           <div class="wp-section-label"><span>卡片白底不透明度</span><span id="alphaValLabel">86%</span></div>
-          <input class="wp-range" id="alphaSlider" type="range" min="60" max="98" value="86">
+          <input class="wp-range" id="alphaSlider" type="range" min="60" max="98" value="86" aria-label="卡片白底不透明度">
         </div>
       </div>
     </div>
   </header>
 
-  <main class="main-content">
-    <section class="hero-section">
+  <main class="main-content" id="mainContent">
+    <section class="hero-section" aria-labelledby="heroTitle">
       <div class="container">
-        <div class="hero-card glass-card">
-          <div class="hero-eyebrow">
-            <span>ImmortalWrt &amp; MediaTek Filogic · 每周一 05:00 自动构建</span>
+        <div class="hero-grid">
+          <div class="hero-card glass-card">
+            <div class="hero-eyebrow">VIKINGYFY owrt / ImmortalWrt Master · 每周一 05:00 自动构建</div>
+            <h1 class="hero-title" id="heroTitle">
+              Hiveton H5000M
+              <span class="hero-title-line2">双栈 5G CPE 固件</span>
+            </h1>
+            <p class="hero-subtitle">
+              板载同一颗鼎桥 MT5700M 硬件模组，按软件管理栈分为 <strong>MT5700</strong>（Rust/Tokio 新栈）与 <strong>MT5700M</strong>（经典 LuCI/C 栈）两套互斥固件。
+              标配双温感风扇调速、四模式网络热备、硬件加密加速与在线 OTA。
+            </p>
+            <div class="hero-cta">
+              <a href="#downloads" class="btn btn-primary"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg> 下载固件</a>
+              <a href="#exclusive-plugins" class="btn btn-secondary">双栈对比选型</a>
+              <a href="#proxy-tool" class="btn btn-secondary">GitHub 链接加速</a>
+            </div>
+            <div class="hero-meta-note">
+              <span>默认源码：VIKINGYFY/immortalwrt (owrt)</span>
+              <span>默认主题：Vantage</span>
+              <span>定时构建：周一 05:00（北京）</span>
+            </div>
           </div>
-          <h1 class="hero-title">
-            Hiveton H5000M<br>
-            <span class="gradient-text">全功能 5G CPE 定制固件</span>
-          </h1>
-          <p class="hero-subtitle">
-            专为联发科 Filogic 平台与鼎桥 MT5700 / MT5700M 5G CPE 路由器打造。
-            集成了模组管理、双温感 PWM 智能风扇温控、双链路无缝切换、硬件加密加速与 ACG2 极速代理下载。
-          </p>
-          <div class="hero-cta">
-            <a href="#downloads" class="btn btn-primary">⚡ 立即下载最新固件</a>
-            <a href="#exclusive-plugins" class="btn btn-secondary">专属 5G 插件</a>
-            <a href="#proxy-tool" class="btn btn-secondary">GitHub 代理加速</a>
-          </div>
+
+          <aside class="hero-aside glass-card" aria-label="固件选型速览">
+            <div class="aside-head">
+              <span>刷哪个栈？一页看懂</span>
+              <span class="fw-badge fw-badge-src">同硬件模组</span>
+            </div>
+            <div class="aside-list">
+              <div class="aside-row"><span class="k">MT5700 固件</span><span class="v">Rust mt5700d · 12 视图新栈</span></div>
+              <div class="aside-row"><span class="k">MT5700M 固件</span><span class="v">经典 mt5700m · sms-tool_q</span></div>
+              <div class="aside-row"><span class="k">管理地址</span><span class="v">192.168.10.1 (root 无密码)</span></div>
+              <div class="aside-row"><span class="k">默认 Wi-Fi</span><span class="v">OWRT / 12345678</span></div>
+              <div class="aside-row"><span class="k">重要红线</span><span class="v" style="color: var(--rose-text);">两套插件严禁并存混装</span></div>
+            </div>
+            <div class="aside-actions">
+              <a href="https://github.com/LianXia233/OpenWRT-CI-H5000M/actions" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Actions 构建</a>
+              <a href="https://github.com/LianXia233/OpenWRT-CI-H5000M/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">GitHub Releases</a>
+            </div>
+          </aside>
         </div>
-      </div>
-    </section>
 
-    <section class="section-block" id="specs">
-      <div class="container">
-        <div class="section-header">
-          <span class="section-tag">OUT OF THE BOX</span>
-          <h2 class="section-title">系统初始化默认配置与凭据</h2>
-          <p class="section-desc">刷入固件初次启动后的网络与后台登录信息（源自 Settings.sh 初始化）。</p>
-        </div>
-
-        <div class="grid-4">
-          <div class="spec-item-card glass-card">
-            <span class="spec-label">后台管理地址 (IP)</span>
-            <div class="spec-val-box">
-              <span class="spec-value">192.168.10.1</span>
-              <button class="copy-btn" onclick="window.appCopy('192.168.10.1', '管理地址')" type="button" title="复制">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-              </button>
-            </div>
-            <div class="spec-note"><a href="http://192.168.10.1" target="_blank" style="color:var(--primary); font-weight:700;">http://192.168.10.1 ↗</a></div>
+        <div class="stat-bar">
+          <div class="stat-card glass-card">
+            <div class="stat-icon">2</div>
+            <div class="stat-info"><h4>双软件栈并行</h4><p>MT5700 / MT5700M 独立发布</p></div>
           </div>
-
-          <div class="spec-item-card glass-card">
-            <span class="spec-label">管理员账号 / 密码</span>
-            <div class="spec-val-box">
-              <span class="spec-value" style="font-size:1.15rem;">root / 无密码</span>
-              <button class="copy-btn" onclick="window.appCopy('root', '用户名 root')" type="button" title="复制">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-              </button>
-            </div>
-            <div class="spec-note">首次登录直接按回车进入后台</div>
+          <div class="stat-card glass-card">
+            <div class="stat-icon si-indigo">160M</div>
+            <div class="stat-info"><h4>5G 默认频宽</h4><p>默认 AX HE160 · 硬件支持 BE</p></div>
           </div>
-
-          <div class="spec-item-card glass-card">
-            <span class="spec-label">默认 Wi-Fi SSID / 密码</span>
-            <div class="spec-val-box">
-              <span class="spec-value" style="font-size:1.08rem;">OWRT / 12345678</span>
-              <button class="copy-btn" onclick="window.appCopy('12345678', 'Wi-Fi 密码')" type="button" title="复制密码">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-              </button>
-            </div>
-            <div class="spec-note">双频 2.4G &amp; 5G 802.11ax Wi-Fi 6</div>
+          <div class="stat-card glass-card">
+            <div class="stat-icon si-emerald">4</div>
+            <div class="stat-info"><h4>四模式网络热备</h4><p>metric 优先级 · 无需 mwan3</p></div>
           </div>
-
-          <div class="spec-item-card glass-card">
-            <span class="spec-label">内置 Web 终端 / 主机名</span>
-            <div class="spec-val-box">
-              <span class="spec-value" style="font-size:1.15rem;">TTYD (OWRT)</span>
-            </div>
-            <div class="spec-note">进入系统菜单直接开启网页控制台</div>
+          <div class="stat-card glass-card">
+            <div class="stat-icon si-amber">OTA</div>
+            <div class="stat-info"><h4>在线升级预装</h4><p>Rust 后端 · 锁定对应升级源</p></div>
           </div>
         </div>
       </div>
@@ -174,27 +170,27 @@
     <section class="section-block" id="features">
       <div class="container">
         <div class="section-header">
-          <span class="section-tag">HIGHLIGHTS</span>
-          <h2 class="section-title">为旗舰 5G CPE 打造的卓越性能</h2>
-          <p class="section-desc">告别发热断流与性能短板，软硬件协同全面释放联发科 Filogic 潜力。</p>
+          <span class="section-tag">Highlights</span>
+          <h2 class="section-title">为旗舰 5G CPE 打造的软硬件协同能力</h2>
+          <p class="section-desc">两套固件面向同一块 H5000M 主板，软件栈各有侧重；网络热备、硬件加速与散热调优全系标配。</p>
         </div>
 
         <div class="grid-4">
           <div class="feat-card glass-card">
-            <h3>5G 蜂窝全网通</h3>
-            <p>深度适配鼎桥 MT5700M 模组，原生支持 5G SA/NSA 双模全网通。Rust/Tokio 常驻后端独占 AT 串口，12 个可视化页面覆盖信号、拨号、扫频锁频与短信。</p>
+            <h3>5G 蜂窝双栈路线</h3>
+            <p><strong>MT5700 栈</strong>：Rust/Tokio 守护 <code>mt5700d</code> + 12 个 LuCI 视图。<br><strong>MT5700M 栈</strong>：C 传输层 + Shell 管理 + <code>sms-tool_q</code> 短信链路。</p>
           </div>
           <div class="feat-card glass-card">
-            <h3>智能风扇温控</h3>
-            <p>硬件级双传感器实时轮询（SoC 核心 + 5G 基带模组），PWM 阶梯无级自动调速，支持自定义起转温度阈值，静音与长效散热平衡兼得。</p>
+            <h3>按栈匹配风扇温控</h3>
+            <p>双传感器采集 SoC 与模组温度：MT5700 栈编入 v3.x Rust 版风扇插件，MT5700M 栈编入 v2.1.1 原版 Shell 阶梯 PWM 调速。</p>
           </div>
           <div class="feat-card glass-card">
             <h3>双链路无缝倒换</h3>
-            <p>一键切换「仅 5G 蜂窝」「仅千兆 WAN」「5G 优先」与「有线优先」四种模式，通过接口 metric 与默认路由优先级实现主备倒换（无需 mwan3）。</p>
+            <p>共用 <code>luci-app-h5000m-netmode</code>，支持「仅 5G」「仅 WAN」「有线优先」「5G 优先」，动态调整默认路由 metric，无需 mwan3。</p>
           </div>
           <div class="feat-card glass-card">
             <h3>硬件加密加速</h3>
-            <p>内核集成 <code>kmod-cryptodev</code> 与 <code>kmod-tls</code>，为 HomeProxy 等代理分流工具提供加密卸载能力，千兆满速转发时显著降低 CPU 占用。</p>
+            <p>内核集成 <code>kmod-cryptodev</code> 与 <code>kmod-tls</code>，为 HomeProxy 等代理分流工具提供加解密卸载，降低高带宽转发 CPU 占用。</p>
           </div>
         </div>
       </div>
@@ -203,99 +199,121 @@
     <section class="section-block" id="exclusive-plugins">
       <div class="container">
         <div class="section-header">
-          <span class="section-tag">LIANXIA233 × FAN789</span>
-          <h2 class="section-title">专属 5G CPE 硬件插件套件</h2>
-          <p class="section-desc">彻底补齐 5G CPE 在标准 OpenWRT 上的驱动与可视化交互短板。</p>
+          <span class="section-tag">Stacks &amp; Plugins</span>
+          <h2 class="section-title">双软件栈差异与专属插件套件</h2>
+          <p class="section-desc">想换另一套管理方案，请下载对应 Release 整包固件重刷（建议不保留配置），切勿在同一系统里混装另一套模组插件。</p>
+        </div>
+
+        <div class="glass-card" style="padding: 20px; margin-bottom: 20px;">
+          <div class="table-scroll-hint">小屏可左右滑动查看完整对比表</div>
+          <div class="compare-table-wrap">
+            <table class="compare-table" style="min-width: 680px;">
+              <thead>
+                <tr>
+                  <th>对比维度</th>
+                  <th><code>MT5700</code> 固件（新方案）</th>
+                  <th><code>MT5700M</code> 固件（经典方案）</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="col-feature">模组管理插件</td>
+                  <td><code>LianXia233/luci-app-mt5700</code>（+ 中文语言包）</td>
+                  <td><code>FAN789/luci-app-mt5700m</code>（+ 中文语言包、<code>flock</code>）</td>
+                </tr>
+                <tr>
+                  <td class="col-feature">后端架构</td>
+                  <td>单包融合 LuCI 前端 + Rust/Tokio 守护进程 <code>mt5700d</code></td>
+                  <td>C 传输层 <code>mt5700m-transport</code> + Shell 管理脚本 + <code>mt5700m</code> rpcd</td>
+                </tr>
+                <tr>
+                  <td class="col-feature">风扇温控</td>
+                  <td><code>luci-app-h5000m-fancontrol</code> v3.x Rust 重写版（musl 静态二进制）</td>
+                  <td><code>FAN789/luci-app-h5000m-fancontrol</code> v2.1.1 原版纯 Shell</td>
+                </tr>
+                <tr>
+                  <td class="col-feature">CI 流水线差异</td>
+                  <td>执行宿主单测与 Rust 交叉编译，注入预编译二进制</td>
+                  <td>跳过 Rust 后端交叉编译，运行插件完整冒烟测试</td>
+                </tr>
+                <tr>
+                  <td class="col-feature">叠加配置</td>
+                  <td><code>Config/MT5700.txt</code></td>
+                  <td><code>Config/MT5700M.txt</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="grid-3">
           <div class="device-card glass-card">
             <div class="device-badge-row">
-              <span class="fw-badge fw-badge-mt">luci-app-mt5700</span>
-              <span style="font-size:0.78rem; color:var(--emerald); font-weight:700;">12 页面 · 中文</span>
+              <span class="fw-badge fw-badge-classic">luci-app-mt5700</span>
+              <span class="fw-badge fw-badge-src">编入 MT5700 固件</span>
             </div>
-            <h3 class="device-name">MT5700M 5G 模组管理</h3>
-            <p style="font-size:0.84rem; color:var(--text-muted);">LuCI 前端 + Rust/Tokio 常驻后端单包融合</p>
+            <h3 class="device-name">MT5700 5G 模组管理</h3>
             <ul class="device-specs-list">
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span><strong>实时状态大屏</strong>：SA/NSA、频段、RSRP/RSRQ/SINR、载波聚合，速率取自内核网卡计数</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span><strong>拨号与接口自动化</strong>：APN/PDP 配置与自动拨号，自动复用或创建 <code>MT5700M</code> 接口</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span><strong>全网扫频 · 定时锁频 · AT 终端</strong>：频段/小区扫描、定时锁频与 Web AT 指令调试</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span><strong>短信中枢 &amp; 温度联动</strong>：UTF-16 长短信去重；RPC 取芯片温度写入 <code>/var/run/mt5700m/temperature</code></span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>实时射频大屏</strong>：SA/NSA、频段、RSRP/RSRQ/SINR、载波聚合与实时速率</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>拨号与接口自动化</strong>：APN/PDP 配置与自动拨号，自动维护蜂窝接口</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>扫频锁频与 AT 终端</strong>：频段/小区扫描、定时锁频与 Web AT 调试</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>短信中枢与结温采集</strong>：长短信去重合并；多通道芯片温度采集</span></li>
             </ul>
           </div>
 
           <div class="device-card glass-card">
             <div class="device-badge-row">
-              <span class="fw-badge fw-badge-fm350">luci-app-h5000m-fancontrol</span>
-              <span style="font-size:0.78rem; color:var(--primary); font-weight:700;">硬件级 PWM</span>
+              <span class="fw-badge fw-badge-src">luci-app-h5000m-fancontrol</span>
+              <span class="fw-badge fw-badge-neutral">双栈按版本匹配</span>
             </div>
             <h3 class="device-name">智能风扇闭环温控</h3>
-            <p style="font-size:0.84rem; color:var(--text-muted);">解决 5G 高负载大带宽发热，7x24 小时满速不降频</p>
             <ul class="device-specs-list">
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span><strong>双传感器轮询</strong>：并发采集 Filogic SoC 核心与 MT5700M 5G 模组两路温度</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span><strong>自适应阶梯变速</strong>：基于双路最高温自适应调节转速，低温静音、高温速冷</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span><strong>温控策略全自定义</strong>：自主设置起转阈值、警报阈值与转速步长</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span><strong>寿命保护算法</strong>：防频繁起停抖动，延长物理风扇轴承寿命</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>双传感器轮询</strong>：并发采集 Filogic SoC 核心与蜂窝模组温度</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>自适应阶梯变速</strong>：基于双路温度调节转速，低温静音、高温速冷</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>策略全自定义</strong>：自主设置起转阈值、警报阈值与转速曲线参数</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>寿命保护</strong>：防频繁起停抖动，延长物理风扇轴承寿命</span></li>
             </ul>
           </div>
 
           <div class="device-card glass-card">
             <div class="device-badge-row">
-              <span class="fw-badge fw-badge-netwiz">luci-app-h5000m-netmode</span>
-              <span style="font-size:0.78rem; color:var(--indigo); font-weight:700;">metric 主备倒换</span>
+              <span class="fw-badge fw-badge-next">luci-app-h5000m-netmode</span>
+              <span class="fw-badge fw-badge-neutral">两套固件共用</span>
             </div>
             <h3 class="device-name">网络模式无缝切换</h3>
-            <p style="font-size:0.84rem; color:var(--text-muted);">5G 蜂窝移动网络与千兆 WAN 口光纤双网融合</p>
             <ul class="device-specs-list">
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span><strong>四种模式一键切换</strong>：<code>wan_first</code> / <code>modem_first</code> / <code>wan_only</code> / <code>modem_only</code></span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span><strong>路由优先级倒换</strong>：调整 <code>wan</code> / <code>MT5700M</code> metric，<code>network reload</code> 即刻生效</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span><strong>主备自动接续</strong>：主链路默认路由消失时内核自动切换备用链路，无需 mwan3</span></li>
-              <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg><span><strong>IPv6 联动</strong>：同步调整有线与蜂窝两路的 IPv6 获取，避免 v4/v6 路由分裂</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>四种模式一键切换</strong>：<code>wan_first</code> / <code>modem_first</code> / <code>wan_only</code> / <code>modem_only</code></span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>路由优先级倒换</strong>：调整有线与蜂窝默认路由 metric 即刻生效</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>主备自动接续</strong>：主链路默认路由消失时自动切至备用链路，无需 mwan3</span></li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>IPv6 联动</strong>：同步调整两路 IPv6 获取与路由优先级</span></li>
             </ul>
           </div>
         </div>
 
-        <div class="glass-card" style="margin-top:24px; padding:24px;">
-          <h3 style="font-size:1.1rem; font-weight:800; margin-bottom:14px;">固件预置扩展功能清单</h3>
+        <div class="glass-card mt-24" style="padding: 22px 24px;">
+          <h3 style="font-size: 1.04rem; font-weight: 800; margin-bottom: 14px;">固件预置周边功能清单（两套固件共用）</h3>
           <div class="grid-4">
             <div>
-              <div style="font-size:0.84rem; font-weight:800; margin-bottom:8px;">网络分流与硬件加速</div>
-              <div class="fw-tags">
-                <span class="fw-tag-pill">HomeProxy</span>
-                <span class="fw-tag-pill">kmod-cryptodev</span>
-                <span class="fw-tag-pill">kmod-tls</span>
-              </div>
+              <div class="tag-group-title">网络分流与硬件加速</div>
+              <div class="fw-tags"><span class="fw-tag-pill">HomeProxy</span><span class="fw-tag-pill">kmod-cryptodev</span><span class="fw-tag-pill">kmod-tls</span></div>
             </div>
             <div>
-              <div style="font-size:0.84rem; font-weight:800; margin-bottom:8px;">异地组网互联</div>
-              <div class="fw-tags">
-                <span class="fw-tag-pill">EasyTier</span>
-                <span class="fw-tag-pill">WireGuard</span>
-              </div>
+              <div class="tag-group-title">异地组网互联</div>
+              <div class="fw-tags"><span class="fw-tag-pill">EasyTier</span><span class="fw-tag-pill">WireGuard</span></div>
             </div>
             <div>
-              <div style="font-size:0.84rem; font-weight:800; margin-bottom:8px;">高速轻 NAS 与存储</div>
-              <div class="fw-tags">
-                <span class="fw-tag-pill">kmod-nvme</span>
-                <span class="fw-tag-pill">BTRFS</span>
-                <span class="fw-tag-pill">Samba4</span>
-                <span class="fw-tag-pill">mini-diskmanager</span>
-                <span class="fw-tag-pill">partexp 分区扩容</span>
-              </div>
+              <div class="tag-group-title">存储与轻 NAS</div>
+              <div class="fw-tags"><span class="fw-tag-pill">kmod-nvme</span><span class="fw-tag-pill">BTRFS</span><span class="fw-tag-pill">Samba4</span><span class="fw-tag-pill">mini-diskmanager</span><span class="fw-tag-pill">partexp</span></div>
             </div>
             <div>
-              <div style="font-size:0.84rem; font-weight:800; margin-bottom:8px;">系统工具与控制台</div>
-              <div class="fw-tags">
-                <span class="fw-tag-pill">TTYD Web终端</span>
-                <span class="fw-tag-pill">autoreboot</span>
-                <span class="fw-tag-pill">wolultra</span>
-                <span class="fw-tag-pill">UPnP</span>
-                <span class="fw-tag-pill">iperf3</span>
-                <span class="fw-tag-pill">cpufreq</span>
-                <span class="fw-tag-pill">coremark</span>
-              </div>
+              <div class="tag-group-title">系统工具与控制台</div>
+              <div class="fw-tags"><span class="fw-tag-pill">TTYD Web 终端</span><span class="fw-tag-pill">autoreboot</span><span class="fw-tag-pill">wolultra</span><span class="fw-tag-pill">UPnP</span><span class="fw-tag-pill">iperf3</span><span class="fw-tag-pill">cpufreq</span></div>
             </div>
           </div>
+        </div>
+
+        <div class="tip-banner tip-danger">
+          <div><strong>严禁跨栈手动混装</strong>：<code>mt5700d</code> 与 <code>mt5700m-transport</code> 都会独占模组主控 AT 串口。流水线在 <code>defconfig</code> 阶段已拦截同包编译，但无法阻止刷机后手动安装另一套插件，请使用整包固件重刷切换。</div>
         </div>
       </div>
     </section>
@@ -303,39 +321,112 @@
     <section class="section-block" id="downloads">
       <div class="container">
         <div class="section-header">
-          <span class="section-tag">GITHUB RELEASES</span>
+          <span class="section-tag">GitHub Releases</span>
           <h2 class="section-title">固件下载与发布中心</h2>
-          <p class="section-desc">支持 GitHub 官方源与 ACG2 极速代理无缝切换，自动识别 MT5700 / MT5700M 两套模组固件。</p>
+          <p class="section-desc">实时同步 GitHub Releases，支持按模组软件栈筛选与关键词搜索；下载链接支持 ACG2 极速代理与 GitHub 官方源一键切换。</p>
         </div>
 
         <div class="filter-panel glass-card">
-          <div class="hub-meta-bar" style="border-top:none; padding-top:0;">
+          <div class="filter-row">
+            <div class="filter-group" role="group" aria-label="按模组软件栈筛选">
+              <span class="filter-label">软件栈筛选</span>
+              <button class="chip active" data-modem="all" type="button">全部方案</button>
+              <button class="chip" data-modem="MT5700" type="button">MT5700（Rust 新栈）</button>
+              <button class="chip" data-modem="MT5700M" type="button">MT5700M（经典栈）</button>
+            </div>
+            <div class="search-input-box" id="releaseSearchWrap">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input type="text" id="releaseSearchInput" placeholder="搜索版本标签、架构、日期或文件名..." aria-label="搜索固件版本">
+              <button type="button" class="search-clear-btn" id="clearReleaseSearchBtn" aria-label="清空搜索">×</button>
+            </div>
+          </div>
+
+          <div class="hub-meta-bar">
             <div class="status-indicator-box">
-              <span class="pulse-dot"></span>
-              <span>实时同步 GitHub Releases (MT5700 / MT5700M)</span>
-              <button class="btn btn-secondary btn-sm" onclick="window.appFetchReleases()" type="button">刷新检测</button>
+              <span class="pulse-dot" id="releasePulseDot"></span>
+              <span id="releaseStatusText">正在同步 GitHub Releases...</span>
+              <button class="btn btn-secondary btn-xs" id="refreshBtn" type="button"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg><span id="refreshBtnText">刷新检测</span></button>
             </div>
             <div class="acceleration-box">
-              <span class="accel-title">下载通道：</span>
-              <div class="segmented-control" id="downloadModeSwitcher">
-                <button class="segment-btn active" data-mode="proxy" type="button">🚀 ACG2 极速代理 (推荐)</button>
-                <button class="segment-btn" data-mode="direct" type="button">🌐 GitHub 官方源直连</button>
+              <span class="accel-title">下载通道</span>
+              <div class="segmented-control" id="downloadModeSwitcher" role="group" aria-label="下载通道">
+                <button class="segment-btn active" data-mode="proxy" type="button">ACG2 极速代理 (推荐)</button>
+                <button class="segment-btn" data-mode="direct" type="button">GitHub 官方源直连</button>
               </div>
             </div>
           </div>
         </div>
 
-        <div id="releases-container" style="display:flex; flex-direction:column; gap:18px;">
-          <div class="glass-card" style="padding:40px; text-align:center;">
-            <p style="font-weight:700;">正在检索 GitHub Releases 固件包与最新编译状态...</p>
+        <div class="result-toolbar">
+          <div class="result-left">
+            <span id="resultCountText">正在加载版本列表</span>
+            <button class="text-btn" id="resetReleaseFilterBtn" type="button">重置筛选</button>
           </div>
         </div>
 
-        <div class="defaults-tip-banner" style="margin-top:20px;">
-          <div>
-            <strong>固件文件命名与用途速查</strong>：命名规则为 <code>H5000M-&lt;模组&gt;-&lt;架构&gt;-&lt;YY.MM.DD&gt;-sysupgrade.bin</code>（如 <code>H5000M-MT5700-aarch64-26.12.21-sysupgrade.bin</code>）。
-            MT5700 与 MT5700M 的插件独占同一 AT 串口，<strong>不可混装于同一系统</strong>；每个固件的 <code>SHA256</code> 直接写在 Release 说明里，下载后可自行校验。
+        <div id="releases-container" class="release-list">
+          <div class="glass-card empty-state">
+            <h3>正在检索 GitHub Releases 固件包...</h3>
+            <p>首次加载约需 1～2 秒。</p>
           </div>
+        </div>
+
+        <div class="tip-banner">
+          <div>
+            <strong>命名与校验速查</strong>：命名规则为 <code>H5000M-&lt;模组&gt;-&lt;架构&gt;-&lt;YY.MM.DD&gt;-sysupgrade.bin</code>（例如 <code>H5000M-MT5700-aarch64-26.12.28-sysupgrade.bin</code>）。
+            每个产物的 <code>SHA256</code> 同时写在 Release 说明与「SHA256」按钮中，下载后可执行 <code>sha256sum 文件名</code> 核对。MT5700 与 MT5700M 不可混装于同一系统。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-block" id="specs">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Out of the Box</span>
+          <h2 class="section-title">系统初始化默认配置</h2>
+          <p class="section-desc">与仓库 <code>Config/OWRT-DEFAULT.txt</code> 对齐（工作流显式传入的非空参数优先于文件默认值）。</p>
+        </div>
+
+        <div class="grid-4">
+          <div class="spec-item-card glass-card">
+            <span class="spec-label">后台管理地址 (IP)</span>
+            <div class="spec-val-box">
+              <span class="spec-value">192.168.10.1</span>
+              <button class="copy-btn" data-copy="192.168.10.1" data-copy-label="管理地址" type="button" title="复制管理地址" aria-label="复制管理地址"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button>
+            </div>
+            <div class="spec-note"><a href="http://192.168.10.1" target="_blank" rel="noopener noreferrer">http://192.168.10.1 ↗</a></div>
+          </div>
+
+          <div class="spec-item-card glass-card">
+            <span class="spec-label">管理员账号 / 密码</span>
+            <div class="spec-val-box">
+              <span class="spec-value" style="font-size: 1.06rem;">root / 无密码</span>
+              <button class="copy-btn" data-copy="root" data-copy-label="用户名 root" type="button" title="复制用户名" aria-label="复制用户名"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button>
+            </div>
+            <div class="spec-note">首次登录直接回车进入，建议尽快设密码</div>
+          </div>
+
+          <div class="spec-item-card glass-card">
+            <span class="spec-label">默认 Wi-Fi SSID / 密码</span>
+            <div class="spec-val-box">
+              <span class="spec-value" style="font-size: 1.02rem;">OWRT / 12345678</span>
+              <button class="copy-btn" data-copy="12345678" data-copy-label="Wi-Fi 密码" type="button" title="复制密码" aria-label="复制 Wi-Fi 密码"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button>
+            </div>
+            <div class="spec-note">psk-mixed 混合加密 · 2.4G 与 5G 同名</div>
+          </div>
+
+          <div class="spec-item-card glass-card">
+            <span class="spec-label">默认主题 / 主机名</span>
+            <div class="spec-val-box">
+              <span class="spec-value" style="font-size: 1.02rem;">Vantage / OWRT</span>
+            </div>
+            <div class="spec-note">Aurora 已编入可切回 · 内置 TTYD 终端</div>
+          </div>
+        </div>
+
+        <div class="tip-banner">
+          <div><strong>无线与时区细节</strong>：硬件平台支持 Wi-Fi 7（MT7987A + MT7996E），当前 <code>Config/OWRT-DEFAULT.txt</code> 默认 <code>WIFI_5G_MODE=AX</code>（802.11ax HE160 兼容优先），改为 <code>BE</code> 即启用 EHT；2.4G 默认 40MHz、5G 默认 160MHz，国家码 <code>CN</code>，时区 <code>CST-8 / Asia/Shanghai</code>。</div>
         </div>
       </div>
     </section>
@@ -343,32 +434,23 @@
     <section class="section-block" id="guide">
       <div class="container">
         <div class="section-header">
-          <span class="section-tag">FLASHING GUIDE</span>
+          <span class="section-tag">Flashing Guide</span>
           <h2 class="section-title">刷机与 5G CPE 初次配置指南</h2>
-          <p class="section-desc">清晰直观的步骤指引，助您轻松完成固件更新与 5G 高速连网。</p>
+          <p class="section-desc">从下载校验到刷写重启的简明步骤，后续日常更新可使用内置在线升级。</p>
         </div>
 
         <div class="grid-3">
           <div class="feat-card glass-card">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <h3>获取并校验固件</h3>
-              <span class="step-num-bg">01</span>
-            </div>
-            <p>1. 选择对应模组（MT5700 / MT5700M）的 <code>H5000M-&lt;模组&gt;-aarch64-&lt;YY.MM.DD&gt;-sysupgrade.bin</code>。<br>2. 推荐启用 <strong>ACG2 极速代理</strong>加速下载。<br>3. 对照 Release 正文里的 <strong>SHA256</strong> 校验文件完整性。</p>
+            <div class="step-head-row"><h3>获取并校验固件</h3><span class="step-num-bg">01</span></div>
+            <p>1. 确认所需软件栈（<code>MT5700</code> 或 <code>MT5700M</code>），下载对应的 <code>H5000M-&lt;模组&gt;-&lt;架构&gt;-&lt;YY.MM.DD&gt;-sysupgrade.bin</code>。<br>2. 可使用本页 ACG2 加速或下方链接加速工具。<br>3. 点击「SHA256」复制校验值并与本地文件比对。</p>
           </div>
           <div class="feat-card glass-card">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <h3>上传与刷写系统</h3>
-              <span class="step-num-bg">02</span>
-            </div>
-            <p>1. 打开原有后台 <a href="http://192.168.10.1" target="_blank" style="color:var(--primary); font-weight:700;">192.168.10.1</a>。<br>2. 进入菜单：<strong>系统 ➔ 备份/升级 ➔ 刷写新的固件</strong>。<br>3. 上传 bin 文件确认校验和后点击「继续」，等待 2-3 分钟重启（切勿断电）。</p>
+            <div class="step-head-row"><h3>上传与刷写系统</h3><span class="step-num-bg">02</span></div>
+            <p>1. 打开原后台 <code>http://192.168.10.1</code>。<br>2. 进入 <strong>系统 → 备份/升级 → 刷写新的固件</strong>。<br>3. 上传 bin 文件确认校验和；跨软件栈切换建议<strong>取消保留配置</strong>，点击「继续」后等待 2～3 分钟重启（切勿断电）。</p>
           </div>
           <div class="feat-card glass-card">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <h3>开箱体验 5G 极速</h3>
-              <span class="step-num-bg">03</span>
-            </div>
-            <p>1. 默认 Wi-Fi 为 <code>OWRT</code>（密码 <code>12345678</code>）。<br>2. 访问 <code>192.168.10.1</code>，账号 <code>root</code> 无密码直接回车。<br>3. 进入「网络 ➔ 移动网络 ➔ 5G 模组管理」查看信号强度、锁频或收发短信。</p>
+            <div class="step-head-row"><h3>开箱与后续 OTA</h3><span class="step-num-bg">03</span></div>
+            <p>1. 连接 <code>OWRT</code>（密码 <code>12345678</code>），用 <code>root</code> 无密码登录。<br>2. 在模组管理菜单查看信号、拨号或锁频；四模式热备在 <code>netmode</code> 菜单配置。<br>3. 预装 <code>luci-app-online-upgrade</code> 已锁定当前模组与源码升级源，可在「系统 → 在线升级」直接直升。</p>
           </div>
         </div>
       </div>
@@ -376,51 +458,53 @@
 
     <section class="section-block" id="proxy-tool">
       <div class="container">
-        <div class="glass-card" style="padding:32px;">
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-            <span class="fw-badge fw-badge-fm350">加速服务</span>
-            <span style="font-size:0.82rem; color:var(--text-muted);">由 gh.acg2.mom 强力驱动</span>
+        <div class="glass-card proxy-box">
+          <div class="device-badge-row" style="justify-content: flex-start;">
+            <span class="fw-badge fw-badge-src">加速服务</span>
+            <span style="font-size: 0.8rem; color: var(--text-muted);">由 gh.acg2.mom 提供</span>
           </div>
-          <h2 class="section-title" style="margin-bottom:8px;">GitHub 资源极速代理工具</h2>
-          <p class="section-desc" style="margin-bottom:18px;">输入任意 GitHub 链接（Release、Raw 脚本、源码 zip），即可通过 <strong>gh.acg2.mom</strong> 边缘节点极速下载。</p>
-          <input type="url" id="proxy-input" class="proxy-input" placeholder="粘贴 GitHub 链接，如 https://github.com/.../releases/...">
+          <h2 class="section-title" style="margin-top: 8px; margin-bottom: 8px;">GitHub 资源极速代理工具</h2>
+          <p class="section-desc" style="margin-bottom: 18px;">粘贴任意 GitHub 链接（Release、Raw 脚本、源码 Archive 等），自动拼接加速前缀生成高速下载地址。</p>
+          <label for="proxy-input" class="sr-only">GitHub 原始链接</label>
+          <input type="url" id="proxy-input" class="proxy-input" placeholder="粘贴 GitHub 链接，如 https://github.com/LianXia233/OpenWRT-CI-H5000M/releases/...">
           <div class="proxy-actions">
-            <button class="btn btn-primary" onclick="window.appProxyJump()" type="button">⚡ 立即加速跳转</button>
-            <button class="btn btn-secondary" onclick="window.appProxyCopyFull()" type="button">📋 复制加速链接</button>
-            <button class="btn btn-secondary" onclick="window.appProxyCopyPrefix()" type="button">🔗 复制前缀 (gh.acg2.mom)</button>
+            <button class="btn btn-primary" type="button" data-action="proxy-jump">立即加速跳转</button>
+            <button class="btn btn-secondary" type="button" data-action="proxy-copy-full">复制加速链接</button>
+            <button class="btn btn-secondary" type="button" data-action="proxy-copy-prefix">复制前缀 (gh.acg2.mom)</button>
           </div>
-          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:12px; font-size:0.8rem; color:var(--text-muted);">
+          <div class="proxy-preview" id="proxyPreviewBox">加速结果预览：输入链接后在此显示完整加速地址</div>
+          <div class="proxy-foot">
             <span>支持格式：Raw · Releases · Archive · Gist · Blob</span>
-            <a href="https://gh.acg2.mom/" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:700;">访问 gh.acg2.mom 官网 ↗</a>
+            <a href="https://gh.acg2.mom/" target="_blank" rel="noopener noreferrer">访问 gh.acg2.mom ↗</a>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section-block">
+    <section class="section-block" aria-labelledby="creditsTitle">
       <div class="container">
         <div class="section-header">
-          <span class="section-tag">OPEN SOURCE</span>
-          <h2 class="section-title">开源致敬与鸣谢</h2>
-          <p class="section-desc">本项目基于以下优秀的开源项目与贡献者成果。</p>
+          <span class="section-tag">Open Source</span>
+          <h2 class="section-title" id="creditsTitle">开源致敬与鸣谢</h2>
+          <p class="section-desc">感谢以下开源项目与作者提供的底层代码和持续贡献。</p>
         </div>
 
         <div class="grid-4">
           <a href="https://github.com/immortalwrt/immortalwrt" target="_blank" rel="noopener noreferrer" class="credit-card glass-card glass-card-interactive">
             <div class="credit-name"><span>ImmortalWrt</span><span>↗</span></div>
-            <div class="credit-desc">功能丰富、性能优越的顶级主线路由开源系统底包</div>
+            <div class="credit-desc">开源主线路由底包与软件包生态</div>
           </a>
           <a href="https://github.com/VIKINGYFY" target="_blank" rel="noopener noreferrer" class="credit-card glass-card glass-card-interactive">
             <div class="credit-name"><span>VIKINGYFY</span><span>↗</span></div>
-            <div class="credit-desc">提供实机长期验证的高质量 Actions 云端构建架构与组件源</div>
+            <div class="credit-desc">云端构建架构参考与 <code>owrt</code> 高质量源码分支</div>
           </a>
           <a href="https://github.com/FAN789" target="_blank" rel="noopener noreferrer" class="credit-card glass-card glass-card-interactive">
             <div class="credit-name"><span>FAN789</span><span>↗</span></div>
-            <div class="credit-desc">研发智能温控与网络模式插件，其 luci-app-mt5700m 编入 MT5700M 固件</div>
+            <div class="credit-desc"><code>luci-app-mt5700m</code>、原版风扇温控与网络热备插件</div>
           </a>
           <a href="https://github.com/LianXia233" target="_blank" rel="noopener noreferrer" class="credit-card glass-card glass-card-interactive">
             <div class="credit-name"><span>LianXia233</span><span>↗</span></div>
-            <div class="credit-desc">luci-app-mt5700 模组管理插件（LuCI + Rust/Tokio 单包融合）与项目维护</div>
+            <div class="credit-desc"><code>luci-app-mt5700</code> Rust 新栈、在线升级插件与流水线维护</div>
           </a>
         </div>
       </div>
@@ -428,20 +512,19 @@
   </main>
 
   <footer class="site-footer">
-    <div class="container">
-      <div class="footer-bottom" style="border-top:none; padding-top:0;">
-        <div>
-          <strong>OpenWRT-CI-H5000M</strong> · 基于 <a href="https://github.com/LianXia233/OpenWRT-CI-H5000M/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:700;">MIT License</a> 开源
-        </div>
-        <div style="display:flex; gap:16px;">
-          <a href="https://github.com/LianXia233/OpenWRT-CI-H5000M" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
-          <a href="https://github.com/LianXia233/OpenWRT-CI-H5000M/actions" target="_blank" rel="noopener noreferrer">CI 构建中心</a>
-          <a href="https://gh.acg2.mom/" target="_blank" rel="noopener noreferrer">ACG2 极速加速</a>
-        </div>
+    <div class="container footer-inner">
+      <div><strong>OpenWRT-CI-H5000M</strong> · 基于 <a href="https://github.com/LianXia233/OpenWRT-CI-H5000M/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" style="color: var(--primary-text); font-weight: 700;">MIT License</a> 开源</div>
+      <div class="footer-links">
+        <a href="https://github.com/LianXia233/OpenWRT-CI-H5000M" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+        <a href="https://github.com/LianXia233/OpenWRT-CI-H5000M/actions" target="_blank" rel="noopener noreferrer">CI 构建中心</a>
+        <a href="https://github.com/LianXia233/OpenWRT-CI-H5000M/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">更新日志</a>
       </div>
     </div>
   </footer>
 
+  <button class="btn btn-secondary btn-icon back-to-top-btn" id="backToTopBtn" type="button" title="返回顶部" aria-label="返回顶部">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+  </button>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="assets/app.js"></script>
 </body>
