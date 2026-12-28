@@ -384,3 +384,11 @@ echo "CONFIG_PACKAGE_luci-app-online-upgrade=y" >> ./.config
 # 按机型生成出厂升级源（./files/etc/config/online-upgrade，覆盖包自带的同名
 # conffile）。必须在 .config 已包含上面的符号之后调用，脚本据此判断是否生效。
 "$GITHUB_WORKSPACE/Scripts/OnlineUpgradePreset.sh" || exit 1
+
+# ===== LAN DHCP 默认加固与 dnsmasq 后台探测残留清理 =====
+REPO_SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+if [ ! -f "$REPO_SCRIPTS_DIR/patch-dhcp-defaults.sh" ]; then
+	echo "::error::缺少 DHCP 默认加固脚本 patch-dhcp-defaults.sh"
+	exit 1
+fi
+bash "$REPO_SCRIPTS_DIR/patch-dhcp-defaults.sh" || exit 1
