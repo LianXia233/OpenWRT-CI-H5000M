@@ -203,11 +203,11 @@ sha256sum H5000M-MT5700-aarch64-26.12.21-sysupgrade.bin
 <summary><strong>🧱 展开查看：单次构建内部流水线亮点</strong></summary>
 
 1. **运行环境与依赖**：`ubuntu-26.04` Runner；`.github/scripts/patch-init-env.py` 解决上游环境脚本仅识别 `noble` 的问题；`fluxdown-download` 多线程加速源码包下载；`select-apt-mirror.sh` 优选镜像源。
-2. **插件源码导入与检查**：导入 `luci-app-online-upgrade`（`Scripts/Packages-OnlineUpgrade.sh`，clone 后校验 `luci.mk`、Cargo release profile 与守卫脚本路径一致性，统一 LF 行尾）；`Packages.sh` 拉取插件与风扇控制源，并记录模组插件版本元数据；清理 CRLF 行尾防 Shell 执行报错。
+2. **插件源码导入与检查**：导入 `luci-app-online-upgrade`（`Scripts/Packages-OnlineUpgrade.sh`，clone 后校验 `luci.mk`、Cargo release profile 与守卫脚本路径一致性，统一 LF 行尾）；`Packages.sh` 拉取插件与风扇控制源，并记录模组插件版本元数据；风扇 LuCI 视图文件按 `menu.d` 声明的 `action.path` 动态解析校验（兼容上游 v3.5.0 起的版本化视图文件名，如 `fancontrol-3_5_0.js`）；清理 CRLF 行尾防 Shell 执行报错。
 3. **前置冒烟测试（编译固件前先跑插件测试）**：
    - MT5700M 分支执行插件 Shell/JS/i18n 检查与 `mt5700m-transport` C 程序单元测试。
-   - MT5700 分支检查新版风扇插件与 `luci-app-mt5700` 包结构，随后用宿主 rustup 跑风扇 Rust 单元测试（安全关键组件测试通过后才交叉编译）。
-4. **Rust 预编译**：安装官方 `rustup` stable 与 `aarch64-unknown-linux-musl` target，并用 PyPI 官方包 `ziglang==0.13.0` 封装交叉链接器 `zig-cc` / `zig-ar`（包装脚本剥离 `--target=` 等 zig 不识别的参数）：
+   - MT5700 分支检查新版风扇插件与 `luci-app-mt5700` 包结构（风扇视图同样按 `menu.d` 解析），随后用宿主 rustup 跑风扇 Rust 单元测试（安全关键组件测试通过后才交叉编译）。
+4. **Rust 预编译**：安装官方 `rustup` stable 与 `aarch64-unknown-linux-musl` target，并用 PyPI 官方包 `ziglang==0.13.0` 封装交叉链接器 `zig-cc` / `zig-ar`（包装脚本剥离 `--target=` 以及 `--fix-cortex-a53-843419` / `-mfix-cortex-a53-843419` 等 zig 不识别的参数，兼容 rustc 1.101 起的 `-mfix-` 形式）：
    - `MT5700` 固件：编译零依赖风扇控制器（`rust-lld` 静态 musl 链接）和含 `ring` C 依赖的 `mt5700d`（`zig cc` 提供 musl libc 链接），生成 ELF 架构、静态段与体积自检后注入包 `prebuilt/`。
    - **两套固件都会编译**：`online-upgrade` Rust 后端按各自 `.config` 目标架构交叉编译并校验落盘路径。
 5. **配置与防错校验**：合并 `Config/<WRT_CONFIG>.txt` + `GENERAL.txt` + `MT5700.txt`（或 `MT5700M.txt`）→ `Settings.sh` 生成无线默认值与 OTA 预设 → 写入并核验 `firmware-version` → 校验目标设备符号未回退 `DEFAULT_PROFILE` → `make defconfig` → 强校验 `luci-app-mt5700` 与 `luci-app-mt5700m` 必须严格二选一且数量与 `WRT_MODEM` 一致。

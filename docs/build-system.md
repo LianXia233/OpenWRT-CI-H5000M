@@ -134,6 +134,7 @@ cat Config/$WRT_CONFIG.txt Config/${WRT_MODEM}.txt >> .config
 
 - `WRT_MODEM = MT5700M` → `luci-app-h5000m-fancontrol` 拉取 `FAN789/luci-app-h5000m-fancontrol`（`main` 分支，纯 Shell 控制器）；`mt5700m-manager` 负责定时写模组温度到温度缓存文件。
 - 其他（默认 `MT5700`） → 拉取 `LianXia233/luci-app-h5000m-fancontrol`（`main` 分支，v3.x Rust 控制器，支持通过本地 `127.0.0.1:8765` RPC 获取模组多路温感）。
+- **风扇 LuCI 视图动态解析**（2026-12-28 起）：上游 `LianXia233/luci-app-h5000m-fancontrol` 自 v3.5.0 起为防浏览器缓存把视图改为带版本号文件名（如 `view/h5000m/fancontrol-3_5_0.js`，并由上游 `test-packaging.sh` 强制与 `PKG_VERSION` 同步）。`Packages.sh` 的 `FANCONTROL_REQUIRED` 与 `WRT-CORE.yml` 的 Smoke Test 均不再硬编码 `view/h5000m/fancontrol.js`，而是读取 `root/usr/share/luci/menu.d/luci-app-h5000m-fancontrol.json` 的 `action.path` 拼出 `htdocs/luci-static/resources/view/<path>.js` 做存在性与 `node --check` 校验（兼容 FAN789 的无版本号文件名与后续版本号升级）。
 - `luci-app-h5000m-netmode` 统一拉取 `FAN789/luci-app-h5000m-netmode`。
 - `luci-app-mt5700`（`LianXia233/luci-app-mt5700`）和 `luci-app-mt5700m`（`FAN789/luci-app-mt5700m`）两个仓库**都会被克隆**到 `package/` 下，但**只有 `Config/${WRT_MODEM}.txt` 对应的那份配置片段会被拼进 `.config`**，因此未选中的那个包只会存在于源码树而不会被选中编译（`defconfig` 后还有硬断言兜底）。
 - QModem 在本仓库**刻意不克隆**（`Packages.sh` 中对应 `UPDATE_PACKAGE "qmodem" ...` 已注释掉）：QModem 同样会抢占蜂窝模组 AT 串口，本仓库只专注 MT5700 / MT5700M 两条路线。
@@ -144,9 +145,9 @@ cat Config/$WRT_CONFIG.txt Config/${WRT_MODEM}.txt >> .config
 
 ### 为什么不能在 buildroot 里直接跑 cargo？
 
-OpenWrt 正式固件编译阶段的 `PATH` 只有交叉工具链（`rules.mk` 导出 `TARGET_PATH`），里面没有宿主 `cargo` / `rustc`；而让 buildroot 自己去编译 `feeds/packages/lang/rust`（`rust/host`）意味着从源码编译 LLVM 与 rustc，耗时 1～2 小时以上且占用十几 GB 磁盘。因此本仓库采用「**CI 宿主交叉编译静态二进制 + 改写包 Makefile `compile:` 目标**」方案：
+OpenWrt 正式固件编译阶段的 `PATH` 只有交叉工具链（`rules.mk` 导出 `TARGET_PATH`），里面没有宿主 `cargo` / `rustc`；而让 buildroot 自己去编译 `feeds/packages/lang/rust`（`rust/host`）意味着从源码编译 LLVM 与 rustc，耗时 1～2 小时以上且占用十几 GB 磁盘。且自 2026 年 12 月起，`immortalwrt/packages` 已删除 `lang/rust`（提交 `3a9f8b5d`，宿主 Rust 工具链迁入主源码 `tools/rust` 并安装到 `staging_dir/host/bin`，仅含宿主 std），buildroot 自带 Rust 不再适合直接交叉编译 musl target。因此本仓库采用「**CI 宿主交叉编译静态二进制 + 改写包 Makefile `compile:` 目标**」方案：
 
-1. **工具链准备（`Prepare Rust Toolchain`）**：安装 rustup 官方 stable 与 `aarch64-unknown-linux-musl` target；用 Python venv 从 PyPI 安装官方二进制 wheel `ziglang==0.13.0`；生成包装脚本 `/tmp/zig-wrap/zig-cc` 和 `/tmp/zig-wrap/zig-ar`，在调用真正的 `zig cc` / `zig ar` 前过滤掉 cargo/cc-rs 传入的 `--target=` 参数与 GNU ld 专有选项，再显式传入 zig 的 target。
+1. **工具链准备（`Prepare Rust Toolchain`）**：安装 rustup 官方 stable 与 `aarch64-unknown-linux-musl` target；用 Python venv 从 PyPI 安装官方二进制 wheel `ziglang==0.13.0`；生成包装脚本 `/tmp/zig-wrap/zig-cc` 和 `/tmp/zig-wrap/zig-ar`，在调用真正的 `zig cc` / `zig ar` 前过滤掉 cargo/cc-rs 传入的 `--target=` 参数与 Cortex-A53 errata 修复选项（匹配 `*fix-cortex-a53*`，同时覆盖旧版 `--fix-cortex-a53-843419` 与 rustc 1.101 起传入链接器的 `-mfix-cortex-a53-843419`；zig 0.13 内建 clang 18 不识别该选项，会报 `Unknown Clang option`），再显式传入 zig 的 target。
 2. **风扇控制器交叉编译**（`Cross Compile Rust Backends`）：
    - 先在宿主执行 `cargo test --locked --release`（零依赖 crate，1～2 分钟跑完全量单测）。
    - 交叉编译使用 `.cargo/config.toml` 固定的 `rust-lld` 自包含静态 musl 链接，不依赖外部 libc 编译器。
@@ -158,7 +159,7 @@ OpenWrt 正式固件编译阶段的 `PATH` 只有交叉工具链（`rules.mk` �
 4. **Makefile 预编译钩子（`Scripts/Packages.sh`）**：
    - `PREPARE_MT5700_PREBUILT` 通过内联 Python 脚本将上游 `src/Makefile` 的 `compile:` 到 `install:` 之间的块替换为 `MT5700_PREBUILT_HOOK`：若 `$(CURDIR)/prebuilt/mt5700d` 存在且可执行就直接复制到 `$(BIN)`，否则回退原 cargo 命令。
    - 注入前后有严格幂等标记和正则替换次数断言（必须恰好替换 1 处，且存在 `install:` 目标），上游若改了 Makefile 结构会在导入阶段立即报错提醒人工复核，不会静默编出旧逻辑。
-   - 风扇插件 `Makefile` 同理改写 `compile` 规则优先使用 `src/prebuilt/h5000m-fancontrol`，并把解析期找不到 `cargo` 时的 `$(error)` 降级为 `$(warning)`，使 buildroot 解析 Makefile 阶段不会提前失败。
+   - 风扇插件 `Makefile` 同理改写 `compile` 规则优先使用 `src/prebuilt/h5000m-fancontrol`，并把解析期找不到 `cargo` 时的 `$(error)` 降级为 `$(warning)`（正则兼容 `cargo not found in PATH` 与 2026-12-23 起的新文案 `cargo not found via rustup or PATH - ...`），使 buildroot 解析 Makefile 阶段不会提前失败。
 5. **在线升级后端（`Cross Compile Online Upgrade Backend`）**：两套固件都会执行（`if: env.WRT_TEST != 'true'`）。同样用 rustup + `zig cc` 交叉编译，并加 `-C target-cpu=cortex-a53`（避免使用 `-C target-cpu=native` 把 x86_64 Runner 的宿主指令集编进 ARM 二进制），最终静态 musl 二进制放到 `package/luci-app-online-upgrade/root/usr/bin/online-upgrade`（包 `Makefile` 的 `INSTALL_BIN` 来源）。
 
 ---

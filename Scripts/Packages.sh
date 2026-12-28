@@ -251,7 +251,6 @@ root/usr/sbin/h5000m-fancontrol
 root/usr/sbin/h5000m-fancontrol-status
 root/usr/share/luci/menu.d/luci-app-h5000m-fancontrol.json
 root/usr/share/rpcd/acl.d/luci-app-h5000m-fancontrol.json
-htdocs/luci-static/resources/view/h5000m/fancontrol.js
 po/zh_Hans/h5000m-fancontrol.po"
 else
 	FANCONTROL_SOURCE="LianXia233"
@@ -267,7 +266,6 @@ root/etc/uci-defaults/91-h5000m-fancontrol-v3
 root/usr/sbin/h5000m-fancontrol-status
 root/usr/share/luci/menu.d/luci-app-h5000m-fancontrol.json
 root/usr/share/rpcd/acl.d/luci-app-h5000m-fancontrol.json
-htdocs/luci-static/resources/view/h5000m/fancontrol.js
 po/zh_Hans/h5000m-fancontrol.po"
 fi
 FANCONTROL_MISSING=""
@@ -279,6 +277,34 @@ if [ -n "$FANCONTROL_MISSING" ]; then
 	echo "ERROR: $FANCONTROL_SOURCE/luci-app-h5000m-fancontrol 仓库结构异常，缺少:$FANCONTROL_MISSING" >&2
 	exit 1
 fi
+
+# LuCI 视图按 menu.d 的 action.path 动态解析，不硬编码 fancontrol.js：
+# LianXia233 上游自 v3.5.0（2026-12-23）起为防缓存改用带版本号的视图文件名
+# （如 h5000m/fancontrol-3_5_0.js，由上游 test-packaging.sh 强制与 PKG_VERSION 对齐），
+# FAN789 仍为 h5000m/fancontrol.js；以 menu.d 声明为准可同时适配两套来源及后续版本号变更。
+FANCONTROL_VIEW_REL=$(python3 - "$FANCONTROL_DIR/root/usr/share/luci/menu.d/luci-app-h5000m-fancontrol.json" <<'PY'
+import io
+import json
+import sys
+
+with io.open(sys.argv[1], encoding='utf-8') as fh:
+    menu = json.load(fh)
+paths = [
+    entry['action']['path']
+    for entry in menu.values()
+    if isinstance(entry, dict) and isinstance(entry.get('action'), dict)
+    and entry['action'].get('type') == 'view' and entry['action'].get('path')
+]
+if len(paths) != 1 or paths[0].startswith('/') or '..' in paths[0].split('/'):
+    sys.exit('ERROR: menu.d 未解析到唯一合法的 view path: %r' % (paths,))
+print('htdocs/luci-static/resources/view/%s.js' % paths[0])
+PY
+) || exit 1
+if [ ! -f "$FANCONTROL_DIR/$FANCONTROL_VIEW_REL" ]; then
+	echo "ERROR: $FANCONTROL_SOURCE/luci-app-h5000m-fancontrol 缺少 LuCI 视图 $FANCONTROL_VIEW_REL（按 menu.d 解析）" >&2
+	exit 1
+fi
+echo "luci-app-h5000m-fancontrol LuCI view: $FANCONTROL_VIEW_REL"
 FANCONTROL_VER=$(sed -n 's/^PKG_VERSION:=//p' "$FANCONTROL_DIR/Makefile" | head -1)
 echo "luci-app-h5000m-fancontrol version: $FANCONTROL_VER（$FANCONTROL_SOURCE，WRT_MODEM=$WRT_MODEM）"
 [ -n "${GITHUB_ENV:-}" ] && echo "H5000M_FANCONTROL_VERSION=$FANCONTROL_VER（$FANCONTROL_SOURCE）" >> "$GITHUB_ENV"
@@ -379,8 +405,10 @@ if re.search(r'^install:', src, re.M) is None:
 
 # 解析期 cargo 缺失检查降级为 warning：预编译分支下 cargo 不在 PATH 是预期状态；
 # 真正回退 cargo 分支时，空的 $(CARGO) 会在命令执行处报错，不会静默通过。
-downgraded, n = re.subn(r'^\$\(error (h5000m-fancontrol: cargo not found in PATH)',
-                       r'$(warning \1', src, flags=re.M)
+# 兼容上游两种报错文案：旧版 "cargo not found in PATH" 与 2026-12-23 起
+# 带 rustup 提示的新版 "cargo not found via rustup or PATH - ..."（行尾右括号一并替换）。
+downgraded, n = re.subn(r'^\$\(error (h5000m-fancontrol: cargo not found[^)\n]*)\)',
+                       r'$(warning \1)', src, flags=re.M)
 if n != 1:
     sys.exit('ERROR: src/Makefile 的 cargo 缺失检查匹配数量为 %d（期望 1），上游结构已变更' % n)
 

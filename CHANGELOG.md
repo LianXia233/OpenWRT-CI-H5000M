@@ -2,6 +2,24 @@
 
 本仓库的所有重要变更都会记录在此文件中。
 
+## [2026-12-28] 修复 MT5700 Custom Packages 与 MT5700M 在线升级交叉编译失败
+
+### 根因
+
+- **风扇插件结构校验失败（MT5700 job `Custom Packages`）**：上游 `LianXia233/luci-app-h5000m-fancontrol` 于 2026-12-23 升级 v3.5.0，LuCI 视图改为带版本号的 `htdocs/luci-static/resources/view/h5000m/fancontrol-3_5_0.js`（`menu.d` 的 `action.path` 为 `h5000m/fancontrol-3_5_0`），且 `src/Makefile` 中 cargo 缺失报错文案由 `cargo not found in PATH` 改为 `cargo not found via rustup or PATH - ...`。本仓库 `Packages.sh` 硬编码检查 `fancontrol.js` 导致克隆后直接报错退出。
+- **`online-upgrade` 链接失败（MT5700M job `Cross Compile Online Upgrade Backend`）**：`Prepare Rust Toolchain` 把预装 `rustc 1.100.1` 升级到了 2026-12-22 发布的 `1.101.0`。`rustc 1.101.0` 在 `-C target-cpu=cortex-a53` 下向链接器传 `-mfix-cortex-a53-843419`（单横线 `-mfix-`，旧版传 `--fix-`），而 `/tmp/zig-wrap/zig-cc` 只过滤 `--target=*|*--fix-cortex-a53*`，zig 0.13.0（clang 18）报 `Unknown Clang option: '-mfix-cortex-a53-843419'`。
+
+### 修复与验证
+
+- `Scripts/Packages.sh`：
+  - `FANCONTROL_REQUIRED` 移除硬编码 `fancontrol.js`，新增从 `menu.d` JSON 解析唯一 `action.type == "view"` 的 `action.path` 并校验对应 `.js` 文件存在（同时适配 LianXia233 版本化视图与 FAN789 原版视图，拒绝绝对路径与 `..` 路径穿越）。
+  - `PREPARE_FANCONTROL_PREBUILT` 的 `cargo not found` 降级正则改为 `^\$\(error (h5000m-fancontrol: cargo not found[^)\n]*)\)` → `$(warning \1)`，兼容新旧文案并保持 Smoke Test 的 `warning h5000m-fancontrol: cargo not found` 断言与 `FILE_MACHINE_` 架构检查。
+- `.github/workflows/WRT-CORE.yml`：
+  - Smoke Test 改为按 `menu.d` `action.path` 解析 `VIEW_REL` 再执行 `test -f` 与 `node --check`。
+  - `zig-cc` 过滤规则由 `--target=*|*--fix-cortex-a53*` 改为 `--target=*|*fix-cortex-a53*`，同时覆盖 `--fix-` 与 `-mfix-` 两种形式。
+- 本地实测验证（均通过）：用真实 rustc 1.101.0 + ziglang 0.13.0 先复现旧过滤的 `-mfix-cortex-a53-843419` 报错，再原样运行改后工作流的 zig-wrap 生成与 `Cross Compile Online Upgrade Backend` 脚本块，产出 3,465,496 字节 `ARM aarch64` 静态 ELF（无动态段）；在真实风扇 v3.5.0 仓库运行改后 `Packages.sh` 片段、完整 Smoke Test（840/840 前端检查、271 i18n 字符串、`test-packaging.sh` 等全部通过）、`cargo test`（41/41 通过）及无 cargo PATH 下的预编译 `make install`。
+- 同步更新 `README.md` 与 `docs/build-system.md`。
+
 ## [2026-12-25] 文档体系重构：README 视觉升级、现状校准与固件门户解析修复
 
 ### 文档与视觉

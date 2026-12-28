@@ -428,7 +428,7 @@ jobs:
           test -x root/etc/uci-defaults/91-h5000m-fancontrol-v3
           test -x root/usr/sbin/h5000m-fancontrol-status
           test -f root/etc/config/h5000m_fancontrol
-          test -f htdocs/luci-static/resources/view/h5000m/fancontrol.js
+          test -f root/usr/share/luci/menu.d/luci-app-h5000m-fancontrol.json
           test -f po/zh_Hans/h5000m-fancontrol.po
 
           echo "==> Shell 语法检查"
@@ -440,7 +440,20 @@ jobs:
           done
 
           echo "==> LuCI JavaScript 语法与渲染冒烟"
-          node --check htdocs/luci-static/resources/view/h5000m/fancontrol.js
+          # 视图文件名按 menu.d 的 action.path 解析（上游 v3.5.0 起带版本号后缀）
+          VIEW_REL="$(python3 - <<'PY'
+          import io, json
+          with io.open('root/usr/share/luci/menu.d/luci-app-h5000m-fancontrol.json', encoding='utf-8') as fh:
+              menu = json.load(fh)
+          paths = [v['action']['path'] for v in menu.values()
+                   if isinstance(v, dict) and v.get('action', {}).get('type') == 'view']
+          if len(paths) != 1 or paths[0].startswith('/') or '..' in paths[0].split('/'):
+              raise SystemExit('ERROR: menu.d view path 异常: %r' % (paths,))
+          print('htdocs/luci-static/resources/view/%s.js' % paths[0])
+          PY
+          )"
+          test -f "$VIEW_REL"
+          node --check "$VIEW_REL"
           node tests/frontend-smoke.js
 
           echo "==> i18n 与 JSON 元数据校验"
@@ -715,15 +728,17 @@ jobs:
           echo "ZIG=$ZIG" >> "$GITHUB_ENV"
 
           # cc-rs / cargo 会把 --target= 原样传给被包装的编译器，而 zig 只接受自己的
-          # target query；包装脚本统一丢弃外部 --target=、过滤 lld 不认的
-          # --fix-cortex-a53-843419，再显式指定 zig target。
+          # target query；包装脚本统一丢弃外部 --target=、过滤 zig cc 不认的
+          # --fix-cortex-a53-843419（rustc ≤1.100 传给链接器的形式）与
+          # -mfix-cortex-a53-843419（rustc 1.101 起随 target-cpu=cortex-a53 传给链接器的
+          # 单横线形式，2026-12-28 因此报 Unknown Clang option），再显式指定 zig target。
           mkdir -p /tmp/zig-wrap
           cat > /tmp/zig-wrap/zig-cc <<'WRAP'
           #!/usr/bin/env bash
           args=()
           for a in "$@"; do
           	case "$a" in
-          		--target=*|*--fix-cortex-a53*) ;;
+          		--target=*|*fix-cortex-a53*) ;;
           		*) args+=("$a") ;;
           	esac
           done
